@@ -4,3 +4,7 @@ out
 .env
 .env.local
 .DS_Store
+
+# Generated at build time by scripts/build-code-index.mjs (admin Site Code section)
+public/code-index.json
+public/code/

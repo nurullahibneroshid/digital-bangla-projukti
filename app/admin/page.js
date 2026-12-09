@@ -30,6 +30,7 @@ const SECTIONS = [
   { id: 'add', group: 'content', icon: '➕' },
   { id: 'site', group: 'site', icon: '🌐' },
   { id: 'theme', group: 'site', icon: '🎨' },
+  { id: 'code', group: 'system', icon: '💻' },
   { id: 'engagement', group: 'engagement', icon: '💬' },
   { id: 'facebook', group: 'engagement', icon: '📣' },
   { id: 'game', group: 'game', icon: '🎮' },
@@ -42,6 +43,7 @@ const SECTION_LABELS = {
   dashboard: 'adminDashboard', content: 'adminContent', add: 'adminAddTitle',
   site: 'adminSite', engagement: 'adminEngagement', facebook: 'adminFacebook',
   theme: 'adminTheme',
+  code: 'adminCode',
   game: 'adminGame', users: 'adminUsers', system: 'adminSystem', security: 'adminSecurity',
 };
 
@@ -120,6 +122,25 @@ export default function AdminPage() {
   const [themeMsg, setThemeMsg] = useState('');
   const [themeCopied, setThemeCopied] = useState(false);
 
+  // Site Code section — whole-site code view / copy / edit.
+  // The code index is generated at build time (scripts/build-code-index.mjs)
+  // into public/code-index.json + public/code/<folder>.json; the manifest is
+  // fetched only when this section opens, and a folder's contents only when
+  // that folder is opened. Edits are browser-local overrides only — the
+  // live site runs from GitHub/Vercel, so they must be exported + pushed.
+  const CODE_OVERRIDES_KEY = 'dbp-code-overrides-v1';
+  const [codeIndex, setCodeIndex] = useState(null);
+  const [codeIndexError, setCodeIndexError] = useState(false);
+  const [codeFolderData, setCodeFolderData] = useState({});
+  const [codeFolder, setCodeFolder] = useState(null);
+  const [codeFile, setCodeFile] = useState(null);
+  const [codeSearch, setCodeSearch] = useState('');
+  const [codeEditText, setCodeEditText] = useState('');
+  const [codeEditing, setCodeEditing] = useState(false);
+  const [codeCopied, setCodeCopied] = useState(false);
+  const [codeOverrides, setCodeOverrides] = useState({});
+  const [codeMsg, setCodeMsg] = useState('');
+
   // Add form
   const [kind, setKind] = useState('tool');
   const [name, setName] = useState('');
@@ -176,6 +197,7 @@ export default function AdminPage() {
     setSearches(loadSearches());
     setScores(loadScores());
     setCustomPw(hasCustomPassword());
+    try { setCodeOverrides(JSON.parse(localStorage.getItem(CODE_OVERRIDES_KEY) || '{}')); } catch { setCodeOverrides({}); }
     const count = (k) => readList(k).length;
     setCounts({
       feedback: count('dbp-feedback'), newsletter: count('dbp-newsletter'),
@@ -193,6 +215,81 @@ export default function AdminPage() {
       if (s && SECTIONS.some((x) => x.id === s)) setSection(s);
     } catch { /* ignore */ }
   }, [ok]);
+
+  // Site Code: fetch the build-time manifest only when the section opens.
+  useEffect(() => {
+    if (section !== 'code' || codeIndex || codeIndexError) return;
+    fetch('/code-index.json')
+      .then((r) => { if (!r.ok) throw new Error('no index'); return r.json(); })
+      .then((j) => setCodeIndex(j))
+      .catch(() => setCodeIndexError(true));
+  }, [section, codeIndex, codeIndexError]);
+
+  // ---- Site Code helpers ----
+  function codeFolderOf(p) { return p.includes('/') ? p.split('/')[0] : 'root'; }
+  async function loadCodeFolder(folder) {
+    setCodeFolder(folder);
+    if (codeFolderData[folder]) return;
+    try {
+      const r = await fetch(`/code/${folder}.json`);
+      if (!r.ok) throw new Error('no folder');
+      const j = await r.json();
+      setCodeFolderData((d) => ({ ...d, [folder]: j }));
+    } catch { setCodeMsg(t.codeLoadError); }
+  }
+  function codeFileContent(p) {
+    if (codeOverrides[p] !== undefined) return codeOverrides[p];
+    const data = codeFolderData[codeFolderOf(p)];
+    const f = data && data.files.find((x) => x.path === p);
+    return f ? f.content : null;
+  }
+  async function selectCodeFile(meta) {
+    await loadCodeFolder(codeFolderOf(meta.path));
+    setCodeFile(meta); setCodeEditing(false); setCodeCopied(false); setCodeMsg('');
+  }
+  function startCodeEdit() {
+    if (!codeFile) return;
+    setCodeEditText(codeFileContent(codeFile.path) || '');
+    setCodeEditing(true);
+  }
+  function saveCodeEdit() {
+    if (!codeFile) return;
+    const next = { ...codeOverrides, [codeFile.path]: codeEditText };
+    setCodeOverrides(next);
+    try { localStorage.setItem(CODE_OVERRIDES_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    setCodeEditing(false);
+    setCodeMsg(t.codeSaved);
+  }
+  function resetCodeFile() {
+    if (!codeFile) return;
+    const next = { ...codeOverrides };
+    delete next[codeFile.path];
+    setCodeOverrides(next);
+    try { localStorage.setItem(CODE_OVERRIDES_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    setCodeEditing(false);
+    setCodeMsg(t.codeResetDone);
+  }
+  function copyCodeText() {
+    if (!codeFile) return;
+    const text = codeEditing ? codeEditText : (codeFileContent(codeFile.path) || '');
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => setCodeCopied(true)).catch(() => setCodeCopied(false));
+    setCodeCopied(true);
+  }
+  function downloadCodeFile() {
+    if (!codeFile) return;
+    const blob = new Blob([codeFileContent(codeFile.path) || ''], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = codeFile.path.split('/').pop();
+    a.click();
+  }
+  function downloadAllCodeEdits() {
+    downloadJson('digital-bangla-projukti-code-edits.json', {
+      exportedAt: new Date().toISOString(),
+      note: 'Apply each file to the same path in the GitHub repo, then push — the next Vercel deploy goes live.',
+      edits: Object.entries(codeOverrides).map(([path, content]) => ({ path, content })),
+    });
+  }
 
   async function login(e) {
     e.preventDefault();
@@ -727,6 +824,94 @@ export default function AdminPage() {
             <button type="button" className="btn secondary" onClick={resetTheme}>{t.themeReset}</button>
             {themeCopied && <span> {t.themeCopied}</span>}
           </p>
+        </div>
+      )}
+
+      {section === 'code' && (
+        <div className="admin-section">
+          <p className="muted">{t.codeSub}</p>
+          <p className="muted"><strong>{t.codeHonest}</strong></p>
+          <p className="muted">{t.codeHiddenNote}</p>
+          {codeIndexError && <p>{t.codeLoadError}</p>}
+          {!codeIndex && !codeIndexError && <p className="muted">{t.codeLoading}</p>}
+          {codeIndex && (
+            <>
+              <p className="muted">{fmt(t.codeFiles, { n: codeIndex.totalFiles })} · {(codeIndex.totalBytes / 1024).toFixed(0)} KB</p>
+              <input type="search" value={codeSearch} onChange={(e) => setCodeSearch(e.target.value)} placeholder={t.codeSearch} aria-label={t.codeSearch} />
+              <div className="code-layout">
+                <div className="code-tree">
+                  {(codeSearch.trim()
+                    ? [{ folder: '—', files: codeIndex.files.filter((f) => f.path.toLowerCase().includes(codeSearch.trim().toLowerCase())) }]
+                    : ['app', 'components', 'lib', 'public', 'root', 'scripts'].map((folder) => ({ folder, files: codeIndex.files.filter((f) => f.folder === folder) })).filter((g) => g.files.length > 0)
+                  ).map((g) => (
+                    <div key={g.folder}>
+                      <button type="button" className="code-folder" onClick={() => { if (g.folder !== '—') loadCodeFolder(g.folder); }}>{g.folder === '—' ? '🔎' : `📁 ${g.folder}`} ({g.files.length})</button>
+                      {(codeFolder === g.folder || codeSearch.trim()) && g.files.map((f) => (
+                        <button key={f.path} type="button" className={`code-file${codeFile && codeFile.path === f.path ? ' active' : ''}`} onClick={() => selectCodeFile(f)}>
+                          <span>{f.path}</span>
+                          <small>{(f.size / 1024).toFixed(1)} KB · {f.lines} {lang === 'en' ? 'lines' : 'লাইন'}</small>
+                          {codeOverrides[f.path] !== undefined && <span className="badge on">{t.codeEdited}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <div className="code-view">
+                  {!codeFile && <p className="muted">{t.codeNoFile}</p>}
+                  {codeFile && codeFile.binary && <p className="muted">{codeFile.path} — {t.codeBinary}</p>}
+                  {codeFile && !codeFile.binary && (
+                    <>
+                      <div className="code-view-head">
+                        <strong>{codeFile.path}</strong>
+                        {codeOverrides[codeFile.path] !== undefined && <span className="badge on">{t.codeEdited}</span>}
+                      </div>
+                      <p>
+                        <button type="button" className="btn small" onClick={copyCodeText}>{t.codeCopy}</button>
+                        {' '}
+                        {codeEditing ? (
+                          <button type="button" className="btn small" onClick={saveCodeEdit}>{t.codeSave}</button>
+                        ) : (
+                          <button type="button" className="btn small" onClick={startCodeEdit}>{t.codeEdit}</button>
+                        )}
+                        {' '}
+                        <button type="button" className="btn small secondary" onClick={downloadCodeFile}>{t.codeDownloadFile}</button>
+                        {' '}
+                        {codeOverrides[codeFile.path] !== undefined && (
+                          <button type="button" className="btn small secondary" onClick={resetCodeFile}>{t.codeReset}</button>
+                        )}
+                        {codeCopied && <span> {t.codeCopied}</span>}
+                      </p>
+                      {codeEditing ? (
+                        <textarea className="code-editor" rows={24} value={codeEditText} onChange={(e) => setCodeEditText(e.target.value)} spellCheck={false} aria-label={codeFile.path} />
+                      ) : codeFileContent(codeFile.path) === null ? (
+                        <p className="muted">{t.codeLoading}</p>
+                      ) : (
+                        <div className="code-lines" aria-label={codeFile.path}>
+                          {codeFileContent(codeFile.path).split('\n').map((line, i) => (
+                            <div key={i} className="code-line"><span className="code-ln">{i + 1}</span><span className="code-tx">{line || ' '}</span></div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+              {Object.keys(codeOverrides).length > 0 && (
+                <>
+                  <h2>{fmt(t.codeEditsTitle, { n: Object.keys(codeOverrides).length })}</h2>
+                  <p className="muted">{t.codeExportNote}</p>
+                  <p>
+                    <button type="button" className="btn" onClick={downloadAllCodeEdits}>{t.codeDownloadAll}</button>
+                  </p>
+                  {Object.keys(codeOverrides).map((p) => (
+                    <div key={p} className="admin-row"><div className="row-text"><strong>{p}</strong></div><div className="row-actions"><button type="button" className="btn small secondary" onClick={() => { const f = codeIndex.files.find((x) => x.path === p); if (f) selectCodeFile(f); }}>{t.codeEdit}</button></div></div>
+                  ))}
+                </>
+              )}
+              {Object.keys(codeOverrides).length === 0 && <p className="muted">{t.codeNoEdits}</p>}
+            </>
+          )}
+          {codeMsg && <p>{codeMsg}</p>}
         </div>
       )}
 

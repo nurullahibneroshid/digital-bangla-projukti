@@ -46,6 +46,6 @@ npm run dev
 
 ## Admin
 
-`/admin` — password in `lib/admin.js` (default `projukti2026`, change it).
+`/admin` — password is set in `lib/admin.js` (change the default there).
 Additions are saved in the browser and exported as JSON to paste into
 `lib/data.js`. The database-backed admin comes after the Neon wiring.

@@ -388,3 +388,20 @@ html.theme-tools-grid .tools-grid-list .card { margin-bottom: 0; }
 }
 .theme-preview-body { padding: 12px; background: var(--bg); color: var(--ink); }
 .theme-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; }
+/* ---- Admin Site Code browser ---- */
+.code-layout { display: grid; grid-template-columns: 300px 1fr; gap: 12px; margin-top: 12px; }
+@media (max-width: 700px) { .code-layout { grid-template-columns: 1fr; } }
+.code-tree { max-height: 560px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; background: var(--card); }
+.code-folder { display: block; width: 100%; text-align: left; background: none; border: 0; font: inherit; font-weight: 700; color: var(--ink); padding: 8px 4px; cursor: pointer; }
+.code-file { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 3px solid transparent; font: inherit; font-size: 0.85rem; color: var(--ink); padding: 6px 8px; cursor: pointer; }
+.code-file small { display: block; color: var(--muted); font-size: 0.75rem; }
+.code-file:hover { background: var(--blue-soft); }
+.code-file.active { border-left-color: var(--blue); background: var(--blue-soft); font-weight: 700; }
+.code-view { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; background: var(--card); }
+.code-view-head { margin-bottom: 8px; word-break: break-all; }
+.code-lines { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; max-height: 560px; overflow: auto; background: #0f1e38; color: #dbe7ff; border-radius: 8px; padding: 10px 0; }
+.code-line { display: flex; }
+.code-line:hover { background: rgba(255,255,255,0.06); }
+.code-ln { width: 3.5em; flex-shrink: 0; text-align: right; padding-right: 12px; color: #7d93bd; user-select: none; }
+.code-tx { white-space: pre-wrap; word-break: break-word; padding-right: 12px; }
+.code-editor { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; width: 100%; min-height: 480px; }
