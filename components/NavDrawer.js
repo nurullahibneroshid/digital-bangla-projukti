@@ -16,6 +16,7 @@ export const NAV_GROUPS = (t, pathname) => [
     items: [
       { icon: '🏠', label: t.home, href: '/', active: pathname === '/' },
       { icon: '🔧', label: t.tools, href: '/tools', active: pathname === '/tools' },
+      { icon: '🎁', label: t.freeResources, href: '/free-resources', active: pathname === '/free-resources' },
       { icon: '📰', label: t.posts, href: '/posts', active: pathname === '/posts' },
       { icon: '💡', label: t.prompts, href: '/prompts', active: pathname === '/prompts' },
       { icon: '🎬', label: t.videoGuides, href: '/video-guides', active: pathname === '/video-guides' },

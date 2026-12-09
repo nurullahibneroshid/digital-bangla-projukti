@@ -2,6 +2,7 @@
 import { Fragment } from 'react';
 import Link from 'next/link';
 import { POSTS, TOOLS, PROMPTS, VIDEO_GUIDES, SITE, CATEGORIES } from '../lib/data';
+import frData from '../lib/free-resources.json';
 import { useLang } from '../components/LanguageProvider';
 import { pick, catName } from '../lib/i18n';
 import { SECTION_LIST, useSiteSettings, leaderboard, isHidden, applyOverride } from '../lib/settings';
@@ -28,6 +29,7 @@ export default function Home() {
     { n: visiblePosts.length, label: t.statsPosts },
     { n: PROMPTS.length, label: t.statsPrompts },
     { n: VIDEO_GUIDES.length, label: t.statsGuides },
+    { n: frData.resources.length, label: t.statsFreeResources },
     { n: CATEGORIES.length - 1, label: t.statsCats },
   ];
 
@@ -57,6 +59,7 @@ export default function Home() {
             <p>{tagline}</p>
             <p>{t.heroSub}</p>
             <Link href="/tools" className="btn">{t.viewToolsBtn}</Link>
+            <Link href="/free-resources" className="btn secondary">{t.viewFreeResourcesBtn}</Link>
             <Link href="/posts" className="btn secondary">{t.todaysPostsBtn}</Link>
           </section>
         ) : null;
@@ -188,14 +191,21 @@ export default function Home() {
         ) : null;
       case 'bundles':
         return sec.bundles ? (
-          <section>
-            <h2>{t.bundlesPlansTitle}</h2>
-            <p>{t.bundlesPlansSub}</p>
-            <p>
-              <Link href="/bundles" className="btn">{t.viewBundlesBtn}</Link>
-              <Link href="/plans" className="btn secondary">{t.viewPlansBtn}</Link>
-            </p>
-          </section>
+          <>
+            <section>
+              <h2>{t.bundlesPlansTitle}</h2>
+              <p>{t.bundlesPlansSub}</p>
+              <p>
+                <Link href="/bundles" className="btn">{t.viewBundlesBtn}</Link>
+                <Link href="/plans" className="btn secondary">{t.viewPlansBtn}</Link>
+              </p>
+            </section>
+            <section>
+              <h2>{t.freeResourcesHomeTitle}</h2>
+              <p>{t.freeResourcesHomeSub}</p>
+              <p><Link href="/free-resources" className="btn">{t.viewFreeResourcesBtn}</Link></p>
+            </section>
+          </>
         ) : null;
       case 'group':
         return sec.group ? (

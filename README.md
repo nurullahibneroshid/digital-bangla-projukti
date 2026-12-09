@@ -27,6 +27,23 @@ World Labs Atlas FAILED verification and must not be added. No invented
 tools, prices or posts. Every post is trilingual: solid Bangla first, then
 English, then Banglish.
 
+## Free Resources (`/free-resources`)
+
+A legal-only directory of free things — the site's answer to link-list
+sites like FMHY, built 10 Dec 2026 without copying any of their content.
+Data lives in `lib/free-resources.json`: 12 categories, 95 entries.
+RULE (hard): every entry must be a well-known, genuine, official site —
+an official free tier, an established open-source project, a public-domain
+library, or an official free course. No pirate streaming/download/torrent
+sites, no Z-Library / Anna's Archive / LibGen, no cracked software, no
+"free premium" tricks, no lesser-known site whose free/legal status needs
+debate — when in doubt, leave it out. The Torrenting category was dropped
+entirely. Every URL was verified 10 Dec 2026 (81 returned HTTP 200; the
+rest are bot-protected official domains confirmed by browser fetch or
+search). Each entry is trilingual (Bangla, English, Banglish) with a
+"Free" or "Free tier" label. Linked from the homepage, the drawer and
+the sitemap, and included in global search.
+
 ## Run locally
 
 ```sh

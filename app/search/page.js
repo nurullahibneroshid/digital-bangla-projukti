@@ -3,6 +3,7 @@ import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { POSTS, TOOLS, CATEGORIES, PROMPTS } from '../../lib/data';
+import frData from '../../lib/free-resources.json';
 import { useLang } from '../../components/LanguageProvider';
 import { pick, fmt, catName } from '../../lib/i18n';
 
@@ -31,8 +32,14 @@ function SearchResults() {
       `${p.titleBn} ${p.titleEn} ${p.tool} ${p.promptBn} ${p.promptEn} ${p.howBn} ${p.howEn}`.toLowerCase().includes(needle)
     );
   }, [needle]);
+  const freeResources = useMemo(() => {
+    if (!needle) return [];
+    return frData.resources.filter((r) =>
+      `${r.name} ${r.nameBn} ${r.descBn} ${r.descEn} ${r.descBl} ${r.maker} ${r.category}`.toLowerCase().includes(needle)
+    );
+  }, [needle]);
 
-  const total = posts.length + tools.length + prompts.length;
+  const total = posts.length + tools.length + prompts.length + freeResources.length;
 
   return (
     <>
@@ -104,6 +111,19 @@ function SearchResults() {
                   <h3><Link href="/prompts">{pick(lang, p.titleBn, p.titleEn)}</Link></h3>
                   <p className="muted">{p.tool}</p>
                   <p>{pick(lang, p.promptBn, p.promptEn)}</p>
+                </article>
+              ))}
+            </>
+          )}
+
+          {freeResources.length > 0 && (
+            <>
+              <h2>{fmt(t.freeResourcesResults, { n: freeResources.length })}</h2>
+              {freeResources.map((r) => (
+                <article key={r.slug} className="card">
+                  <h3><Link href="/free-resources">{pick(lang, `${r.nameBn} (${r.name})`, r.name)}</Link></h3>
+                  <p>{pick(lang, r.descBn, r.descEn)}</p>
+                  <p><a href={r.url} target="_blank" rel="noreferrer">{t.officialLink}</a></p>
                 </article>
               ))}
             </>
