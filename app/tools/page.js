@@ -200,27 +200,29 @@ function ToolsPageInner() {
       </div>
       <p className="muted">{fmt(t.toolsFound, { n: list.length })}{favs.length > 0 ? ` ${fmt(t.favsCount, { n: favs.length })}` : ''}</p>
 
-      {list.map((tool) => (
-        <article key={tool.slug} className="card">
-          <span className="chip">{catName(tool.category, lang)}</span>
-          <span className="chip">{tool.maker}</span>
-          <span className={tool.priceBn.includes('ফ্রি') && !tool.priceBn.includes('পেইড') ? 'chip free' : 'chip paid'}>
-            {tool.priceBn.includes('ফ্রি') && !tool.priceBn.includes('পেইড') ? t.free : t.paid}
-          </span>
-          <h3>{toolName(tool)}</h3>
-          <p>{pick(lang, tool.descBn, tool.descEn)}</p>
-          <p className="price">{pick(lang, tool.priceBn, tool.priceEn)}</p>
-          <p>
-            <a href={tool.url} target="_blank" rel="noreferrer" onClick={() => recordRecent({ title: toolName(tool), href: '/tools' })}>{t.officialLink}</a>
-            {' · '}
-            <Link href={`/posts/${tool.postSlug}`}>{t.readPostLink}</Link>
-            {' · '}
-            <button type="button" className="btn secondary" onClick={() => toggleFav(tool.slug)}>
-              {favs.includes(tool.slug) ? t.favAdded : t.favAdd}
-            </button>
-          </p>
-        </article>
-      ))}
+      <div className="tools-grid-list">
+        {list.map((tool) => (
+          <article key={tool.slug} className="card">
+            <span className="chip">{catName(tool.category, lang)}</span>
+            <span className="chip">{tool.maker}</span>
+            <span className={tool.priceBn.includes('ফ্রি') && !tool.priceBn.includes('পেইড') ? 'chip free' : 'chip paid'}>
+              {tool.priceBn.includes('ফ্রি') && !tool.priceBn.includes('পেইড') ? t.free : t.paid}
+            </span>
+            <h3>{toolName(tool)}</h3>
+            <p>{pick(lang, tool.descBn, tool.descEn)}</p>
+            <p className="price">{pick(lang, tool.priceBn, tool.priceEn)}</p>
+            <p>
+              <a href={tool.url} target="_blank" rel="noreferrer" onClick={() => recordRecent({ title: toolName(tool), href: '/tools' })}>{t.officialLink}</a>
+              {' · '}
+              <Link href={`/posts/${tool.postSlug}`}>{t.readPostLink}</Link>
+              {' · '}
+              <button type="button" className="btn secondary" onClick={() => toggleFav(tool.slug)}>
+                {favs.includes(tool.slug) ? t.favAdded : t.favAdd}
+              </button>
+            </p>
+          </article>
+        ))}
+      </div>
       {list.length === 0 && <p>{t.noTools}</p>}
 
       {suggestions.length > 0 && (

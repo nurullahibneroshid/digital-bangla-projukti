@@ -2,6 +2,7 @@ import './globals.css';
 import { Hind_Siliguri, Plus_Jakarta_Sans } from 'next/font/google';
 import { SITE } from '../lib/data';
 import { LanguageProvider, DarkModeScript } from '../components/LanguageProvider';
+import { ThemeApplier, ThemeScript } from '../components/ThemeApplier';
 import { SiteHeader, SiteFooter } from '../components/SiteHeader';
 import ViewBeacon from '../components/ViewBeacon';
 import PwaRegister from '../components/PwaRegister';
@@ -41,8 +42,10 @@ export default function RootLayout({ children }) {
     <html lang="bn">
       <head>
         <DarkModeScript />
+        <ThemeScript />
       </head>
       <body className={`${jakarta.variable} ${hind.variable}`}>
+        <ThemeApplier />
         <LanguageProvider>
           <PwaRegister />
           <ViewBeacon />

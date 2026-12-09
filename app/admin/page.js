@@ -4,7 +4,8 @@ import { ADMIN_PASSWORD, ADMIN_STORAGE_KEY } from '../../lib/admin';
 import { TOOLS, POSTS, PROMPTS, VIDEO_GUIDES, SITE } from '../../lib/data';
 import { QUIZ } from '../../lib/extra';
 import { useLang } from '../../components/LanguageProvider';
-import { fmt, catName, pick } from '../../lib/i18n';
+import { fmt, catName, pick, DARK_KEY } from '../../lib/i18n';
+import { DEFAULT_THEME, THEME_KEY, THEME_PRESETS, loadTheme, saveTheme, themeToCss, cssToTheme, shadeColor } from '../../lib/theme';
 import {
   DEFAULT_SETTINGS, SECTION_LIST, loadSettings, saveSettings,
   loadHidden, toggleHidden, isHidden, loadOverrides, saveOverride, clearOverride, applyOverride,
@@ -28,6 +29,7 @@ const SECTIONS = [
   { id: 'content', group: 'content', icon: '📝' },
   { id: 'add', group: 'content', icon: '➕' },
   { id: 'site', group: 'site', icon: '🌐' },
+  { id: 'theme', group: 'site', icon: '🎨' },
   { id: 'engagement', group: 'engagement', icon: '💬' },
   { id: 'facebook', group: 'engagement', icon: '📣' },
   { id: 'game', group: 'game', icon: '🎮' },
@@ -39,6 +41,7 @@ const SECTIONS = [
 const SECTION_LABELS = {
   dashboard: 'adminDashboard', content: 'adminContent', add: 'adminAddTitle',
   site: 'adminSite', engagement: 'adminEngagement', facebook: 'adminFacebook',
+  theme: 'adminTheme',
   game: 'adminGame', users: 'adminUsers', system: 'adminSystem', security: 'adminSecurity',
 };
 
@@ -56,6 +59,26 @@ function Toggle({ checked, onChange, label }) {
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span className="slider" />
     </label>
+  );
+}
+
+function ColorRow({ label, value, onChange }) {
+  return (
+    <div className="color-row">
+      <label>{label}</label>
+      <input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} />
+      <code>{value}</code>
+    </div>
+  );
+}
+
+function Seg({ value, options, onChange }) {
+  return (
+    <p className="seg-btns">
+      {options.map(([v, label]) => (
+        <button key={v} type="button" className={`btn small${value === v ? '' : ' secondary'}`} onClick={() => onChange(v)} aria-pressed={value === v}>{label}</button>
+      ))}
+    </p>
   );
 }
 
@@ -90,6 +113,12 @@ export default function AdminPage() {
   const [scores, setScores] = useState([]);
   const [customPw, setCustomPw] = useState(false);
   const [lockSec, setLockSec] = useState(0);
+
+  // Theme / template editor
+  const [theme, setThemeState] = useState(DEFAULT_THEME);
+  const [themeCode, setThemeCode] = useState('');
+  const [themeMsg, setThemeMsg] = useState('');
+  const [themeCopied, setThemeCopied] = useState(false);
 
   // Add form
   const [kind, setKind] = useState('tool');
@@ -132,6 +161,9 @@ export default function AdminPage() {
 
   function loadAll() {
     setSettings(loadSettings());
+    const th = loadTheme();
+    setThemeState(th);
+    setThemeCode(themeToCss(th));
     setHidden(loadHidden());
     try { setItems(JSON.parse(localStorage.getItem(ADMIN_STORAGE_KEY) || '[]')); } catch { setItems([]); }
     setLists({
@@ -200,7 +232,7 @@ export default function AdminPage() {
     const safeAccounts = loadAccounts().map(({ pwHash, ...rest }) => rest);
     downloadJson('digital-bangla-projukti-full-export.json', {
       exportedAt: new Date().toISOString(), site: SITE.url,
-      settings: loadSettings(), hidden: loadHidden(), overrides: loadOverrides(),
+      settings: loadSettings(), theme: loadTheme(), hidden: loadHidden(), overrides: loadOverrides(),
       additions: items, moderation: loadModeration(),
       accounts: safeAccounts, views: loadViews(), searches: loadSearches(),
       scores: loadScores(), shop: loadShop(),
@@ -213,7 +245,7 @@ export default function AdminPage() {
   }
   function resetToSeed() {
     if (!window.confirm(t.adminConfirmReset)) return;
-    [SETTINGS_KEY, HIDDEN_KEY, OVERRIDES_KEY, MOD_KEY, SHOP_KEY, SCORES_KEY, STREAK_KEY, VIEWS_KEY, SEARCHES_KEY, ADMIN_STORAGE_KEY].forEach((k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } });
+    [SETTINGS_KEY, THEME_KEY, HIDDEN_KEY, OVERRIDES_KEY, MOD_KEY, SHOP_KEY, SCORES_KEY, STREAK_KEY, VIEWS_KEY, SEARCHES_KEY, ADMIN_STORAGE_KEY].forEach((k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } });
     clearCustomPassword();
     loadAll();
     setMsg(t.adminResetDone);
@@ -234,6 +266,58 @@ export default function AdminPage() {
   }
   function updateSection(key, value) {
     updateSettings({ sections: { ...settings.sections, [key]: value } });
+  }
+
+  // ---- Theme / template editor ----
+  // Visual controls apply live AND persist at once (the whole site updates
+  // immediately through the ThemeApplier). The Save button just confirms.
+  function applyTheme(next) {
+    setThemeState(next);
+    saveTheme(next);
+    setThemeCode(themeToCss(next));
+  }
+  function updateTheme(patch) {
+    const next = { ...theme, ...patch };
+    if (patch.preset) {
+      Object.assign(next, THEME_PRESETS[patch.preset]);
+      // The Dark preset is a dark colour scheme — turn dark mode on so it
+      // is actually visible.
+      if (patch.preset === 'dark') {
+        try { localStorage.setItem(DARK_KEY, '1'); document.documentElement.classList.add('dark'); } catch { /* ignore */ }
+      }
+    } else if ('primary' in patch || 'accent' in patch || 'headerBg' in patch || 'buttonBg' in patch || 'pageBg' in patch || 'text' in patch) {
+      next.preset = 'custom';
+      if (patch.pageBg) next.darkBg = shadeColor(patch.pageBg, 0.14);
+    }
+    setThemeMsg('');
+    setThemeCopied(false);
+    applyTheme(next);
+  }
+  function moveSection(key, dir) {
+    const order = [...theme.sectionOrder];
+    const i = order.indexOf(key);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]];
+    updateTheme({ sectionOrder: order });
+  }
+  function resetTheme() {
+    if (!window.confirm(t.themeResetConfirm)) return;
+    applyTheme({ ...DEFAULT_THEME, sectionOrder: [...DEFAULT_THEME.sectionOrder] });
+    setThemeMsg(t.themeResetDone);
+  }
+  // Code editor: only known --theme-* lines with valid values are applied.
+  // Invalid lines are rejected and the last good theme stays — a bad edit
+  // can never break the site.
+  function saveThemeCode() {
+    const res = cssToTheme(themeCode, theme);
+    if (!res.theme) { setThemeMsg(t.themeCodeError); return; }
+    applyTheme(res.theme);
+    setThemeMsg(res.rejected.length ? fmt(t.themeCodePartial, { n: res.rejected.length }) : t.themeCodeSaved);
+  }
+  function copyThemeCode() {
+    if (navigator.clipboard) navigator.clipboard.writeText(themeCode).then(() => setThemeCopied(true)).catch(() => setThemeCopied(false));
+    setThemeCopied(true);
   }
 
   async function changePassword(e) {
@@ -494,6 +578,127 @@ export default function AdminPage() {
           <label>{t.adminFooterEn}</label>
           <input value={settings.footerNoteEn} onChange={(e) => updateSettings({ footerNoteEn: e.target.value })} placeholder={t.footerNote} />
           <p><button type="button" className="btn" onClick={() => setMsg(t.adminSaved)}>{t.adminSave}</button> {msg && <span>{msg}</span>}</p>
+        </div>
+      )}
+
+      {section === 'theme' && (
+        <div className="admin-section">
+          <p className="muted">{t.themeSub}</p>
+          <p className="muted">{t.themeLocalNote}</p>
+
+          <h2>{t.themePresets}</h2>
+          <div className="theme-presets">
+            {Object.keys(THEME_PRESETS).map((id) => {
+              const p = THEME_PRESETS[id];
+              return (
+                <button key={id} type="button" className={`theme-preset${theme.preset === id ? ' active' : ''}`} onClick={() => updateTheme({ preset: id })} aria-pressed={theme.preset === id}>
+                  <span className="theme-swatches">
+                    <span style={{ background: p.primary }} />
+                    <span style={{ background: p.accent }} />
+                    <span style={{ background: p.headerBg }} />
+                    <span style={{ background: p.pageBg, border: '1px solid #ccc' }} />
+                  </span>
+                  {t[`themePreset${id[0].toUpperCase()}${id.slice(1)}`]}
+                </button>
+              );
+            })}
+            {theme.preset === 'custom' && <span className="badge">{t.themePresetCustom}</span>}
+          </div>
+
+          <h2>{t.themeColors}</h2>
+          <ColorRow label={t.themePrimary} value={theme.primary} onChange={(v) => updateTheme({ primary: v })} />
+          <ColorRow label={t.themeAccent} value={theme.accent} onChange={(v) => updateTheme({ accent: v })} />
+          <ColorRow label={t.themeHeaderBg} value={theme.headerBg} onChange={(v) => updateTheme({ headerBg: v })} />
+          <ColorRow label={t.themeButtonColor} value={theme.buttonBg} onChange={(v) => updateTheme({ buttonBg: v })} />
+          <ColorRow label={t.themePageBg} value={theme.pageBg} onChange={(v) => updateTheme({ pageBg: v })} />
+          <ColorRow label={t.themeTextColor} value={theme.text} onChange={(v) => updateTheme({ text: v })} />
+
+          <h2>{t.themeFonts}</h2>
+          <label>{t.themeFontFamily}</label>
+          <Seg value={theme.fontFamily} options={[['default', t.themeFontDefault], ['bangla', t.themeFontBangla], ['system', t.themeFontSystem], ['serif', t.themeFontSerif]]} onChange={(v) => updateTheme({ fontFamily: v })} />
+          <label>{t.themeFontSize}</label>
+          <Seg value={theme.fontSize} options={[['small', t.themeFontSmall], ['medium', t.themeFontMedium], ['large', t.themeFontLarge]]} onChange={(v) => updateTheme({ fontSize: v })} />
+
+          <h2>{t.themeLayout}</h2>
+          <label>{t.themeHeroStyle}</label>
+          <Seg value={theme.heroStyle} options={[['gradient', t.themeHeroGradient], ['solid', t.themeHeroSolid], ['minimal', t.themeHeroMinimal]]} onChange={(v) => updateTheme({ heroStyle: v })} />
+          <label>{t.themeCardStyle}</label>
+          <Seg value={theme.cardStyle} options={[['rounded', t.themeCardRounded], ['flat', t.themeCardFlat], ['bordered', t.themeCardBordered]]} onChange={(v) => updateTheme({ cardStyle: v })} />
+          <label>{t.themeToolsLayout}</label>
+          <Seg value={theme.toolsLayout} options={[['list', t.themeToolsList], ['grid', t.themeToolsGrid]]} onChange={(v) => updateTheme({ toolsLayout: v })} />
+          <label>{t.themeHeaderStyle}</label>
+          <Seg value={theme.headerStyle} options={[['gradient', t.themeHeaderGradient], ['solid', t.themeHeaderSolid], ['compact', t.themeHeaderCompact]]} onChange={(v) => updateTheme({ headerStyle: v })} />
+          <label>{t.themeFooterStyle}</label>
+          <Seg value={theme.footerStyle} options={[['centered', t.themeFooterCentered], ['dark', t.themeFooterDark], ['minimal', t.themeFooterMinimal]]} onChange={(v) => updateTheme({ footerStyle: v })} />
+
+          <h2>{t.themeOrder}</h2>
+          <p className="muted">{t.themeOrderSub}</p>
+          {theme.sectionOrder.map((key, i) => (
+            <div key={key} className="admin-row">
+              <div className="row-text"><strong>{t[SECTION_NAME_KEYS[key]] || key}</strong></div>
+              <div className="row-actions">
+                <button type="button" className="btn small secondary" disabled={i === 0} onClick={() => moveSection(key, -1)}>↑ {t.themeMoveUp}</button>
+                <button type="button" className="btn small secondary" disabled={i === theme.sectionOrder.length - 1} onClick={() => moveSection(key, 1)}>↓ {t.themeMoveDown}</button>
+              </div>
+            </div>
+          ))}
+
+          <h2>{t.themeUiUx}</h2>
+          <label>{t.themeCardRadius}: {theme.cardRadius}px</label>
+          <input type="range" min="0" max="24" value={theme.cardRadius} onChange={(e) => updateTheme({ cardRadius: Number(e.target.value) })} aria-label={t.themeCardRadius} />
+          <label>{t.themeButtonStyle}</label>
+          <Seg value={theme.buttonStyle} options={[['pill', t.themeBtnPill], ['rounded', t.themeBtnRounded], ['square', t.themeBtnSquare]]} onChange={(v) => updateTheme({ buttonStyle: v })} />
+          <div className="admin-row">
+            <div className="row-text"><strong>{t.themeShadows}</strong></div>
+            <Toggle checked={theme.shadows} onChange={(v) => updateTheme({ shadows: v })} label={t.themeShadows} />
+          </div>
+          <div className="admin-row">
+            <div className="row-text"><strong>{t.adminDefaultDark}</strong></div>
+            <Toggle checked={settings.defaultDark} onChange={(v) => updateSettings({ defaultDark: v })} label={t.adminDefaultDark} />
+          </div>
+          <label>{t.adminDefaultLang}</label>
+          <select value={settings.defaultLang} onChange={(e) => updateSettings({ defaultLang: e.target.value })}>
+            <option value="bn">বাংলা</option>
+            <option value="en">English</option>
+          </select>
+
+          <h2>{t.themePreview}</h2>
+          <p className="muted">{t.themePreviewSub}</p>
+          <div className="theme-preview">
+            <div className="theme-preview-head">{lang === 'en' ? SITE.name : SITE.nameBn}</div>
+            <div className="theme-preview-body">
+              <section className="hero" style={{ marginTop: 0 }}>
+                <h3>{t.taglineShort}</h3>
+                <p>{t.heroSub}</p>
+                <span className="btn">{t.viewToolsBtn}</span>
+              </section>
+              <article className="card">
+                <span className="chip">{t.tools}</span>
+                <h3>{t.toolsDirTitle}</h3>
+                <p>{t.toolsDirSub}</p>
+              </article>
+            </div>
+          </div>
+
+          <p>
+            <button type="button" className="btn" onClick={() => { saveTheme(theme); setThemeMsg(t.themeSaved); }}>{t.themeSave}</button>
+            {' '}
+            <button type="button" className="btn secondary" onClick={resetTheme}>{t.themeReset}</button>
+          </p>
+          {themeMsg && <p>{themeMsg}</p>}
+
+          <h2>{t.themeCodeTitle}</h2>
+          <p className="muted">{t.themeCodeSub}</p>
+          <p className="muted">{t.themeCodeNote}</p>
+          <textarea className="theme-code" rows={22} value={themeCode} onChange={(e) => setThemeCode(e.target.value)} spellCheck={false} aria-label={t.themeCodeTitle} />
+          <p>
+            <button type="button" className="btn" onClick={copyThemeCode}>{t.themeCopyCode}</button>
+            {' '}
+            <button type="button" className="btn" onClick={saveThemeCode}>{t.themeSaveCode}</button>
+            {' '}
+            <button type="button" className="btn secondary" onClick={resetTheme}>{t.themeReset}</button>
+            {themeCopied && <span> {t.themeCopied}</span>}
+          </p>
         </div>
       )}
 

@@ -1,9 +1,11 @@
 'use client';
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { POSTS, TOOLS, PROMPTS, VIDEO_GUIDES, SITE, CATEGORIES } from '../lib/data';
 import { useLang } from '../components/LanguageProvider';
 import { pick, catName } from '../lib/i18n';
-import { useSiteSettings, leaderboard, isHidden, applyOverride } from '../lib/settings';
+import { SECTION_LIST, useSiteSettings, leaderboard, isHidden, applyOverride } from '../lib/settings';
+import { useTheme } from '../lib/theme';
 import { SpinWheel, NewsletterSignup, FeedbackForm, FactCards } from '../components/engagement';
 import { RecentlyViewed } from '../components/RecentlyViewed';
 import ChatBox from '../components/ChatBox';
@@ -11,6 +13,7 @@ import ChatBox from '../components/ChatBox';
 export default function Home() {
   const { lang, t } = useLang();
   const settings = useSiteSettings();
+  const theme = useTheme();
   const sec = settings.sections;
   const tagline = lang === 'en' ? (settings.taglineEn || t.tagline) : (settings.taglineBn || t.tagline);
   const visiblePosts = POSTS.filter((p) => !isHidden('posts', p.slug)).map((p) => applyOverride('posts', p));
@@ -38,176 +41,202 @@ export default function Home() {
     );
   }
 
+  // Homepage sections render in the order chosen in /admin > Theme /
+  // Template (theme.sectionOrder); any section missing from the saved
+  // order is appended at the end. The weekly focus always follows
+  // Today's Pick and the leaderboard always follows the tools directory.
+  const order = [...(theme.sectionOrder || [])].filter((k) => SECTION_LIST.includes(k));
+  SECTION_LIST.forEach((k) => { if (!order.includes(k)) order.push(k); });
+
+  function block(key) {
+    switch (key) {
+      case 'hero':
+        return sec.hero ? (
+          <section className="hero">
+            <h1>{pick(lang, SITE.nameBn, SITE.name)}</h1>
+            <p>{tagline}</p>
+            <p>{t.heroSub}</p>
+            <Link href="/tools" className="btn">{t.viewToolsBtn}</Link>
+            <Link href="/posts" className="btn secondary">{t.todaysPostsBtn}</Link>
+          </section>
+        ) : null;
+      case 'stats':
+        return sec.stats ? (
+          <section>
+            <h2>{t.statsTitle}</h2>
+            <div className="stats-grid">
+              {stats.map((s) => (
+                <div key={s.label} className="stat"><b>{s.n}</b><span>{s.label}</span></div>
+              ))}
+            </div>
+          </section>
+        ) : null;
+      case 'todaysPick':
+        return (
+          <>
+            {sec.todaysPick && editorsPickPost && (
+              <section>
+                <h2>{t.editorsPick}</h2>
+                <p className="muted">{t.editorsPickSub}</p>
+                <article className="card">
+                  <span className="chip">{catName(editorsPickPost.category, lang)}</span>
+                  <span className="chip">{editorsPickPost.source}</span>
+                  <h3><Link href={`/posts/${editorsPickPost.slug}`}>{pick(lang, editorsPickPost.titleBn, editorsPickPost.titleEn)}</Link></h3>
+                  <p>{pick(lang, editorsPickPost.angleBn, editorsPickPost.angleEn)}</p>
+                  <p className="price">{pick(lang, editorsPickPost.priceBn, editorsPickPost.priceEn)}</p>
+                </article>
+              </section>
+            )}
+            {focusPost && focusPost !== editorsPickPost && (
+              <section>
+                <h2>{t.seasonalTitle}</h2>
+                <article className="card">
+                  <span className="chip">{catName(focusPost.category, lang)}</span>
+                  <span className="chip">{focusPost.source}</span>
+                  <h3><Link href={`/posts/${focusPost.slug}`}>{pick(lang, focusPost.titleBn, focusPost.titleEn)}</Link></h3>
+                  <p>{pick(lang, focusPost.angleBn, focusPost.angleEn)}</p>
+                </article>
+              </section>
+            )}
+          </>
+        );
+      case 'recent':
+        return sec.recent ? (
+          <section>
+            <h2>{t.recentTitle}</h2>
+            <RecentlyViewed />
+          </section>
+        ) : null;
+      case 'latestPosts':
+        return sec.latestPosts ? (
+          <section>
+            <h2>{t.latestPosts}</h2>
+            <p className="muted">{t.latestPostsSub}</p>
+            {latest.map((p) => (
+              <article key={p.slug} className="card">
+                <span className="chip">{catName(p.category, lang)}</span>
+                <span className="chip">{p.source}</span>
+                <span className="muted">{p.date}</span>
+                <h3><Link href={`/posts/${p.slug}`}>{pick(lang, p.titleBn, p.titleEn)}</Link></h3>
+                <p>{pick(lang, p.angleBn, p.angleEn)}</p>
+                <p className="price">{pick(lang, p.priceBn, p.priceEn)}</p>
+              </article>
+            ))}
+            <p><Link href="/posts" className="btn">{t.allPostsBtn}</Link></p>
+          </section>
+        ) : null;
+      case 'toolsDir':
+        return (
+          <>
+            {sec.toolsDir && (
+              <section>
+                <h2>{t.toolsDirTitle}</h2>
+                <p className="muted">{t.toolsDirSub}</p>
+                <div className="tools-grid-list">
+                  {visibleTools.slice(0, 4).map((tool) => (
+                    <article key={tool.slug} className="card">
+                      <h3>{pick(lang, `${tool.nameBn} (${tool.name})`, tool.name)}</h3>
+                      <p>{pick(lang, tool.descBn, tool.descEn)}</p>
+                      <p className="price">{pick(lang, tool.priceBn, tool.priceEn)}</p>
+                    </article>
+                  ))}
+                </div>
+                <p><Link href="/tools" className="btn">{t.allToolsBtn}</Link></p>
+              </section>
+            )}
+            <section>
+              <h2>{t.homeLeaderboard}</h2>
+              {topVisitors.length === 0 ? (
+                <p className="muted">{t.leaderboardEmpty}</p>
+              ) : (
+                <table className="leaderboard-table">
+                  <thead><tr><th>{t.leaderboardRank}</th><th>{t.leaderboardVisitor}</th><th>{t.leaderboardPoints}</th></tr></thead>
+                  <tbody>
+                    {topVisitors.map((v, i) => (
+                      <tr key={v.id}><td>{i + 1}</td><td>{v.name}</td><td>{v.points}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <p><Link href="/leaderboard" className="btn secondary">{t.leaderboardTitle}</Link></p>
+            </section>
+          </>
+        );
+      case 'prompts':
+        return sec.prompts ? (
+          <section>
+            <h2>{t.promptsLibTitle}</h2>
+            <p>{PROMPTS.length}{t.promptsLibSuffix}</p>
+            <p><Link href="/prompts" className="btn">{t.viewPromptsBtn}</Link></p>
+          </section>
+        ) : null;
+      case 'guides':
+        return sec.guides ? (
+          <section>
+            <h2>{t.guidesTitle}</h2>
+            <p>{VIDEO_GUIDES.length}{t.guidesSuffix}</p>
+            <p><Link href="/video-guides" className="btn">{t.viewGuidesBtn}</Link></p>
+          </section>
+        ) : null;
+      case 'quiz':
+        return sec.quiz ? (
+          <section>
+            <h2>{t.quizTitle}</h2>
+            <p>{t.quizHomeSub}</p>
+            <p><Link href="/quiz" className="btn">{t.playQuizBtn}</Link></p>
+          </section>
+        ) : null;
+      case 'bundles':
+        return sec.bundles ? (
+          <section>
+            <h2>{t.bundlesPlansTitle}</h2>
+            <p>{t.bundlesPlansSub}</p>
+            <p>
+              <Link href="/bundles" className="btn">{t.viewBundlesBtn}</Link>
+              <Link href="/plans" className="btn secondary">{t.viewPlansBtn}</Link>
+            </p>
+          </section>
+        ) : null;
+      case 'group':
+        return sec.group ? (
+          <section>
+            <h2>{t.groupHomeTitle}</h2>
+            <p>{t.groupHomeSub}</p>
+            <p>
+              <Link href="/group" className="btn">{t.createGroupBtn}</Link>
+              <Link href="/events" className="btn secondary">{t.workshopBtn}</Link>
+              <Link href="/track" className="btn secondary">{t.viewProgressBtn}</Link>
+              <Link href="/points" className="btn secondary">{t.pointsBtn}</Link>
+            </p>
+          </section>
+        ) : null;
+      case 'facts':
+        return sec.facts ? (
+          <section>
+            <h2>{t.factsTitle}</h2>
+            <FactCards />
+          </section>
+        ) : null;
+      case 'chat':
+        return sec.chat ? (
+          <section id="chat">
+            <ChatBox />
+          </section>
+        ) : null;
+      case 'spin':
+        return sec.spin ? <SpinWheel /> : null;
+      case 'newsletter':
+        return sec.newsletter ? <NewsletterSignup /> : null;
+      case 'feedback':
+        return sec.feedback ? <FeedbackForm /> : null;
+      default:
+        return null;
+    }
+  }
+
   return (
     <>
-      {sec.hero && (
-        <section className="hero">
-          <h1>{pick(lang, SITE.nameBn, SITE.name)}</h1>
-          <p>{tagline}</p>
-          <p>{t.heroSub}</p>
-          <Link href="/tools" className="btn">{t.viewToolsBtn}</Link>
-          <Link href="/posts" className="btn secondary">{t.todaysPostsBtn}</Link>
-        </section>
-      )}
-
-      {sec.stats && (
-        <section>
-          <h2>{t.statsTitle}</h2>
-          <div className="stats-grid">
-            {stats.map((s) => (
-              <div key={s.label} className="stat"><b>{s.n}</b><span>{s.label}</span></div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {sec.todaysPick && editorsPickPost && (
-        <section>
-          <h2>{t.editorsPick}</h2>
-          <p className="muted">{t.editorsPickSub}</p>
-          <article className="card">
-            <span className="chip">{catName(editorsPickPost.category, lang)}</span>
-            <span className="chip">{editorsPickPost.source}</span>
-            <h3><Link href={`/posts/${editorsPickPost.slug}`}>{pick(lang, editorsPickPost.titleBn, editorsPickPost.titleEn)}</Link></h3>
-            <p>{pick(lang, editorsPickPost.angleBn, editorsPickPost.angleEn)}</p>
-            <p className="price">{pick(lang, editorsPickPost.priceBn, editorsPickPost.priceEn)}</p>
-          </article>
-        </section>
-      )}
-
-      {focusPost && focusPost !== editorsPickPost && (
-        <section>
-          <h2>{t.seasonalTitle}</h2>
-          <article className="card">
-            <span className="chip">{catName(focusPost.category, lang)}</span>
-            <span className="chip">{focusPost.source}</span>
-            <h3><Link href={`/posts/${focusPost.slug}`}>{pick(lang, focusPost.titleBn, focusPost.titleEn)}</Link></h3>
-            <p>{pick(lang, focusPost.angleBn, focusPost.angleEn)}</p>
-          </article>
-        </section>
-      )}
-
-      {sec.recent && (
-        <section>
-          <h2>{t.recentTitle}</h2>
-          <RecentlyViewed />
-        </section>
-      )}
-
-      {sec.latestPosts && (
-        <section>
-          <h2>{t.latestPosts}</h2>
-          <p className="muted">{t.latestPostsSub}</p>
-          {latest.map((p) => (
-            <article key={p.slug} className="card">
-              <span className="chip">{catName(p.category, lang)}</span>
-              <span className="chip">{p.source}</span>
-              <span className="muted">{p.date}</span>
-              <h3><Link href={`/posts/${p.slug}`}>{pick(lang, p.titleBn, p.titleEn)}</Link></h3>
-              <p>{pick(lang, p.angleBn, p.angleEn)}</p>
-              <p className="price">{pick(lang, p.priceBn, p.priceEn)}</p>
-            </article>
-          ))}
-          <p><Link href="/posts" className="btn">{t.allPostsBtn}</Link></p>
-        </section>
-      )}
-
-      {sec.toolsDir && (
-        <section>
-          <h2>{t.toolsDirTitle}</h2>
-          <p className="muted">{t.toolsDirSub}</p>
-          {visibleTools.slice(0, 4).map((tool) => (
-            <article key={tool.slug} className="card">
-              <h3>{pick(lang, `${tool.nameBn} (${tool.name})`, tool.name)}</h3>
-              <p>{pick(lang, tool.descBn, tool.descEn)}</p>
-              <p className="price">{pick(lang, tool.priceBn, tool.priceEn)}</p>
-            </article>
-          ))}
-          <p><Link href="/tools" className="btn">{t.allToolsBtn}</Link></p>
-        </section>
-      )}
-
-      <section>
-        <h2>{t.homeLeaderboard}</h2>
-        {topVisitors.length === 0 ? (
-          <p className="muted">{t.leaderboardEmpty}</p>
-        ) : (
-          <table className="leaderboard-table">
-            <thead><tr><th>{t.leaderboardRank}</th><th>{t.leaderboardVisitor}</th><th>{t.leaderboardPoints}</th></tr></thead>
-            <tbody>
-              {topVisitors.map((v, i) => (
-                <tr key={v.id}><td>{i + 1}</td><td>{v.name}</td><td>{v.points}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <p><Link href="/leaderboard" className="btn secondary">{t.leaderboardTitle}</Link></p>
-      </section>
-
-      {sec.prompts && (
-        <section>
-          <h2>{t.promptsLibTitle}</h2>
-          <p>{PROMPTS.length}{t.promptsLibSuffix}</p>
-          <p><Link href="/prompts" className="btn">{t.viewPromptsBtn}</Link></p>
-        </section>
-      )}
-
-      {sec.guides && (
-        <section>
-          <h2>{t.guidesTitle}</h2>
-          <p>{VIDEO_GUIDES.length}{t.guidesSuffix}</p>
-          <p><Link href="/video-guides" className="btn">{t.viewGuidesBtn}</Link></p>
-        </section>
-      )}
-
-      {sec.quiz && (
-        <section>
-          <h2>{t.quizTitle}</h2>
-          <p>{t.quizHomeSub}</p>
-          <p><Link href="/quiz" className="btn">{t.playQuizBtn}</Link></p>
-        </section>
-      )}
-
-      {sec.bundles && (
-        <section>
-          <h2>{t.bundlesPlansTitle}</h2>
-          <p>{t.bundlesPlansSub}</p>
-          <p>
-            <Link href="/bundles" className="btn">{t.viewBundlesBtn}</Link>
-            <Link href="/plans" className="btn secondary">{t.viewPlansBtn}</Link>
-          </p>
-        </section>
-      )}
-
-      {sec.group && (
-        <section>
-          <h2>{t.groupHomeTitle}</h2>
-          <p>{t.groupHomeSub}</p>
-          <p>
-            <Link href="/group" className="btn">{t.createGroupBtn}</Link>
-            <Link href="/events" className="btn secondary">{t.workshopBtn}</Link>
-            <Link href="/track" className="btn secondary">{t.viewProgressBtn}</Link>
-            <Link href="/points" className="btn secondary">{t.pointsBtn}</Link>
-          </p>
-        </section>
-      )}
-
-      {sec.facts && (
-        <section>
-          <h2>{t.factsTitle}</h2>
-          <FactCards />
-        </section>
-      )}
-
-      {sec.chat && (
-        <section id="chat">
-          <ChatBox />
-        </section>
-      )}
-
-      {sec.spin && <SpinWheel />}
-      {sec.newsletter && <NewsletterSignup />}
-      {sec.feedback && <FeedbackForm />}
+      {order.map((k) => <Fragment key={k}>{block(k)}</Fragment>)}
     </>
   );
 }
