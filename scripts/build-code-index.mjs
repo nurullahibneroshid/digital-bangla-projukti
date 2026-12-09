@@ -9,9 +9,13 @@
 //   manifest first and loads a folder's contents only when that folder is
 //   opened, so the whole codebase is never downloaded at once.
 // - Binary files (images) are listed with size only — no content.
+// - Root files are included too (.gitignore and the three root images, which
+//   are byte-identical copies of the public/ assets), so every file a site
+//   link points to — and every other tracked repo file — shows in Site Code.
 // - NEVER included: node_modules, .next, .git, the generated index itself,
-//   lib/admin.js (it holds the admin password constant), any .env* file,
-//   *.pem / *.key / *credentials* files, and package-lock.json.
+//   lib/admin.js (it holds the admin password constant), any .env* file
+//   (including .env.example, which names secret keys), *.pem / *.key /
+//   *credentials* files, and package-lock.json.
 //   If a file ever looks like it holds a secret, add its path to EXCLUDED.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -21,7 +25,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(root, 'public', 'code');
 
 const TEXT_EXTS = new Set(['.js', '.mjs', '.css', '.json', '.md', '.txt']);
-const ROOT_FILES = ['package.json', 'next.config.js', 'vercel.json', 'README.md', 'scripts/build-code-index.mjs'];
+const ROOT_FILES = [
+  'package.json', 'next.config.js', 'vercel.json', 'README.md', '.gitignore',
+  'scripts/build-code-index.mjs',
+  // Root images — byte-identical copies of the public/ assets (OG image,
+  // PWA icons, post image). Listed as binary, size only, no content.
+  'cover.jpg', 'profile.jpg', 'nano-banana-3-gemini-free-photo-bangla.jpg',
+];
 const FOLDERS = ['app', 'components', 'lib', 'public'];
 // Exact relative paths that must never appear in the index.
 const EXCLUDED = new Set([
@@ -65,7 +75,10 @@ async function walk(dir, relBase, out) {
       await walk(full, rel, out);
     } else if (e.isFile()) {
       const stat = await fs.stat(full);
-      const binary = !TEXT_EXTS.has(path.extname(e.name).toLowerCase());
+      const ext = path.extname(e.name).toLowerCase();
+      // Extensionless files (.gitignore, LICENSE, …) are text; only files
+      // with a non-text extension are treated as binary.
+      const binary = ext !== '' && !TEXT_EXTS.has(ext);
       let lines = 0;
       let content = null;
       if (!binary) {
@@ -82,8 +95,10 @@ for (const f of ROOT_FILES) {
   const full = path.join(root, f);
   try {
     const stat = await fs.stat(full);
-    const content = await fs.readFile(full, 'utf8');
-    files.push({ path: f, size: stat.size, lines: content.split('\n').length, lang: langOf(f), binary: false, content });
+    const ext = path.extname(f).toLowerCase();
+    const binary = ext !== '' && !TEXT_EXTS.has(ext);
+    const content = binary ? null : await fs.readFile(full, 'utf8');
+    files.push({ path: f, size: stat.size, lines: binary ? 0 : content.split('\n').length, lang: langOf(f), binary, content });
   } catch { /* root file missing — skip */ }
 }
 for (const folder of FOLDERS) {
