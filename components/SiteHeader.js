@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { SITE } from '../lib/data';
 import { useLang } from './LanguageProvider';
+import { useSiteSettings } from '../lib/settings';
 import NavDrawer from './NavDrawer';
 
 const NAV = [
@@ -53,9 +54,9 @@ export function SiteHeader() {
         </button>
         <Link href="/" className="brand">
           <span className="brand-mark">ডি</span>
-          <span>
-            <span className="brand-name">{SITE.nameBn}</span>
-            <span className="brand-sub">{SITE.name}</span>
+          <span className="brand-text">
+            <span className="brand-name">{lang === 'en' ? SITE.name : SITE.nameBn}</span>
+            <span className="brand-sub">{lang === 'en' ? SITE.nameBn : SITE.name}</span>
           </span>
         </Link>
         <form className="header-search" onSubmit={submitSearch} role="search">
@@ -92,12 +93,20 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const settings = useSiteSettings();
+  const fbUrl = settings.facebookUrl || SITE.facebook;
+  const tagline = lang === 'en'
+    ? (settings.taglineEn || t.tagline)
+    : (settings.taglineBn || t.tagline);
+  const footerNote = lang === 'en'
+    ? (settings.footerNoteEn || t.footerNote)
+    : (settings.footerNoteBn || t.footerNote);
   return (
     <footer className="site-footer">
-      <p><strong>{SITE.nameBn}</strong> — {t.tagline}</p>
+      <p><strong>{lang === 'en' ? SITE.name : SITE.nameBn}</strong> — {tagline}</p>
       <p>
-        <a href={SITE.facebook} target="_blank" rel="noreferrer">{t.facebookPage}</a>
+        <a href={fbUrl} target="_blank" rel="noreferrer">{t.facebookPage}</a>
         {' · '}
         <Link href="/about">{t.about}</Link>
         {' · '}
@@ -113,7 +122,7 @@ export function SiteFooter() {
         {' · '}
         <Link href="/admin">{t.admin}</Link>
       </p>
-      <p className="muted">{t.footerNote}</p>
+      <p className="muted">{footerNote}</p>
     </footer>
   );
 }

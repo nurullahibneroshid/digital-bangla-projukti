@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { TOOLS, CATEGORIES } from '../../lib/data';
 import { recordRecent } from '../../lib/recent';
+import { isHidden, recordSearch } from '../../lib/settings';
 import { useLang } from '../../components/LanguageProvider';
 import { pick, fmt, catName } from '../../lib/i18n';
 
@@ -39,6 +40,32 @@ function ToolsPageInner() {
   const [favs, setFavs] = useState([]);
   const [listening, setListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState('');
+  const [photoName, setPhotoName] = useState('');
+  const [photoMatches, setPhotoMatches] = useState(null);
+
+  function submitSearch(e) {
+    e.preventDefault();
+    if (q.trim()) recordSearch(q.trim());
+  }
+
+  // Photo search: match tools by keywords from the image file name
+  // against tool name / category / description (Bangla + English).
+  function photoSearch(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    setPhotoName(file.name);
+    const words = file.name
+      .replace(/\.[^.]+$/, '')
+      .toLowerCase()
+      .split(/[^a-z0-9\u0980-\u09ff]+/)
+      .filter((w) => w.length > 1);
+    const matched = TOOLS.filter((tool) => {
+      if (isHidden('tools', tool.slug)) return false;
+      const hay = `${tool.name} ${tool.nameBn} ${tool.category} ${tool.descBn} ${tool.descEn} ${tool.maker}`.toLowerCase();
+      return words.some((w) => hay.includes(w));
+    });
+    setPhotoMatches(matched);
+  }
 
   // Deep links: /tools?q=… , /tools?cat=Chobi , /tools?fav=1 (drawer + favourites page).
   useEffect(() => {
@@ -85,6 +112,7 @@ function ToolsPageInner() {
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return TOOLS.filter((tool) => {
+      if (isHidden('tools', tool.slug)) return false;
       if (favOnly && !favs.includes(tool.slug)) return false;
       if (cat !== 'Sob' && tool.category !== cat) return false;
       if (price === 'Free' && !tool.priceBn.includes('ফ্রি')) return false;
@@ -97,7 +125,7 @@ function ToolsPageInner() {
   const suggestions = useMemo(() => {
     if (!list.length) return [];
     const seen = new Set(list.map((tool) => tool.slug));
-    return TOOLS.filter((tool) => !seen.has(tool.slug)).slice(0, 3);
+    return TOOLS.filter((tool) => !isHidden('tools', tool.slug) && !seen.has(tool.slug)).slice(0, 3);
   }, [list]);
 
   return (
@@ -121,7 +149,7 @@ function ToolsPageInner() {
         {mood && <button type="button" className="btn" onClick={() => { setCat('Sob'); setMood(null); }}>{t.showAllTools}</button>}
       </p>
 
-      <div className="search-row">
+      <form className="search-row" onSubmit={submitSearch}>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -144,8 +172,32 @@ function ToolsPageInner() {
         <button className={favOnly ? 'btn' : 'btn secondary'} type="button" onClick={() => setFavOnly((v) => !v)} aria-pressed={favOnly}>
           ♥ {favOnly ? t.showAllTools : t.favOnly}
         </button>
-      </div>
+      </form>
       {voiceNote && <p className="muted">{voiceNote}</p>}
+
+      <div className="card">
+        <h2>{t.photoSearchTitle}</h2>
+        <p className="muted">{t.photoSearchSub}</p>
+        <input type="file" accept="image/*" onChange={photoSearch} aria-label={t.photoSearchTitle} />
+        {photoMatches !== null && (
+          <>
+            {photoMatches.length === 0 ? (
+              <p>{t.photoSearchNone}</p>
+            ) : (
+              <>
+                <p className="muted">{photoName} — {photoMatches.length} {t.photoSearchMatched}</p>
+                {photoMatches.map((tool) => (
+                  <article key={tool.slug} className="card">
+                    <h3>{toolName(tool)}</h3>
+                    <p>{pick(lang, tool.descBn, tool.descEn)}</p>
+                    <p><Link href={`/posts/${tool.postSlug}`}>{t.readPostLink}</Link></p>
+                  </article>
+                ))}
+              </>
+            )}
+          </>
+        )}
+      </div>
       <p className="muted">{fmt(t.toolsFound, { n: list.length })}{favs.length > 0 ? ` ${fmt(t.favsCount, { n: favs.length })}` : ''}</p>
 
       {list.map((tool) => (

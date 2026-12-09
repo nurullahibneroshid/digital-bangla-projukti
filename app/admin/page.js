@@ -1,18 +1,97 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { ADMIN_PASSWORD, ADMIN_STORAGE_KEY } from '../../lib/admin';
+import { TOOLS, POSTS, PROMPTS, VIDEO_GUIDES, SITE } from '../../lib/data';
+import { QUIZ } from '../../lib/extra';
 import { useLang } from '../../components/LanguageProvider';
-import { fmt, catName } from '../../lib/i18n';
+import { fmt, catName, pick } from '../../lib/i18n';
+import {
+  DEFAULT_SETTINGS, SECTION_LIST, loadSettings, saveSettings,
+  loadHidden, toggleHidden, isHidden, loadOverrides, saveOverride, clearOverride, applyOverride,
+  loadModeration, setMod,
+  verifyAdminPassword, setAdminPassword, hasCustomPassword, clearCustomPassword,
+  startAdminSession, adminSessionValid, endAdminSession,
+  recordAdminFail, resetAdminFails, lockRemainingSec, MAX_FAILS,
+  loadViews, loadSearches, loadScores, loadShop,
+  loadAccounts, updateVisitor, deleteVisitor,
+  SETTINGS_KEY, HIDDEN_KEY, OVERRIDES_KEY, MOD_KEY, SHOP_KEY, SCORES_KEY,
+  STREAK_KEY, VIEWS_KEY, SEARCHES_KEY,
+} from '../../lib/settings';
 
-// Admin panel v1 — local-first. Additions are saved in this browser and
-// exported as JSON to paste into lib/data.js. The database-backed admin
-// comes once the Neon project is wired up (see lib/db.js).
+// Admin control panel — cPanel-style, browser-local.
+// Everything is saved in this browser's localStorage only (the Neon DB was
+// never seeded, so there is no server save yet). The password is never
+// shown in page text; a changed password is stored as a hash.
+
+const SECTIONS = [
+  { id: 'dashboard', group: 'dashboard', icon: '📊' },
+  { id: 'content', group: 'content', icon: '📝' },
+  { id: 'add', group: 'content', icon: '➕' },
+  { id: 'site', group: 'site', icon: '🌐' },
+  { id: 'engagement', group: 'engagement', icon: '💬' },
+  { id: 'facebook', group: 'engagement', icon: '📣' },
+  { id: 'game', group: 'game', icon: '🎮' },
+  { id: 'users', group: 'users', icon: '👥' },
+  { id: 'system', group: 'system', icon: '⚙️' },
+  { id: 'security', group: 'security', icon: '🔒' },
+];
+
+const SECTION_LABELS = {
+  dashboard: 'adminDashboard', content: 'adminContent', add: 'adminAddTitle',
+  site: 'adminSite', engagement: 'adminEngagement', facebook: 'adminFacebook',
+  game: 'adminGame', users: 'adminUsers', system: 'adminSystem', security: 'adminSecurity',
+};
+
+const SECTION_NAME_KEYS = {
+  hero: 'sectionHero', stats: 'sectionStats', todaysPick: 'editorsPick',
+  recent: 'recentTitle', latestPosts: 'latestPosts', toolsDir: 'toolsDirTitle',
+  prompts: 'promptsLibTitle', guides: 'guidesTitle', quiz: 'quizTitle',
+  bundles: 'bundlesPlansTitle', group: 'groupHomeTitle', facts: 'factsTitle',
+  chat: 'chatTitle', spin: 'spinTitle', newsletter: 'newsletterTitle', feedback: 'feedbackTitle',
+};
+
+function Toggle({ checked, onChange, label }) {
+  return (
+    <label className="switch" aria-label={label}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="slider" />
+    </label>
+  );
+}
+
+function readList(key) {
+  try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
+}
+function writeList(key, list) {
+  try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* ignore */ }
+}
+function displayName(item, lang) {
+  return pick(lang, item.titleBn || item.nameBn || item.titleEn || item.name, item.titleEn || item.name || item.titleBn);
+}
+
 export default function AdminPage() {
   const { lang, t } = useLang();
   const [pw, setPw] = useState('');
   const [ok, setOk] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [section, setSection] = useState('dashboard');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Data loaded after login
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [hidden, setHidden] = useState({ tools: [], posts: [], prompts: [], guides: [] });
   const [items, setItems] = useState([]);
-  const [localCounts, setLocalCounts] = useState(null);
+  const [counts, setCounts] = useState(null);
+  const [lists, setLists] = useState({ feedback: [], newsletter: [], reviews: [], submissions: [], chat: [] });
+  const [mod, setModState] = useState({ reviews: {}, submissions: {}, feedback: {}, chat: {}, newsletter: {} });
+  const [accounts, setAccounts] = useState([]);
+  const [views, setViews] = useState({});
+  const [searches, setSearches] = useState([]);
+  const [scores, setScores] = useState([]);
+  const [customPw, setCustomPw] = useState(false);
+  const [lockSec, setLockSec] = useState(0);
+
+  // Add form
   const [kind, setKind] = useState('tool');
   const [name, setName] = useState('');
   const [nameBn, setNameBn] = useState('');
@@ -20,34 +99,84 @@ export default function AdminPage() {
   const [priceBn, setPriceBn] = useState('');
   const [url, setUrl] = useState('');
   const [descBn, setDescBn] = useState('');
-  const [msg, setMsg] = useState('');
+
+  // Content tab
+  const [contentKind, setContentKind] = useState('tools');
+  const [editing, setEditing] = useState(null);
+  const [editFields, setEditFields] = useState({});
+
+  // Engagement tab
+  const [engKind, setEngKind] = useState('newsletter');
+  const [viewUser, setViewUser] = useState(null);
+
+  // Facebook generator
+  const [fbSlug, setFbSlug] = useState(POSTS[0].slug);
+  const [fbCopied, setFbCopied] = useState(false);
+
+  // Password change
+  const [curPw, setCurPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [newPw2, setNewPw2] = useState('');
+  const [secMsg, setSecMsg] = useState('');
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
-      if (raw) setItems(JSON.parse(raw));
-      const count = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]').length; } catch { return 0; } };
-      setLocalCounts({
-        feedback: count('dbp-feedback'),
-        newsletter: count('dbp-newsletter'),
-        reviews: count('dbp-reviews'),
-        submissions: count('dbp-submissions'),
-        chat: count('dbp-chat'),
-      });
-    } catch { /* empty on first use */ }
+    if (adminSessionValid()) setOk(true);
+    const l = lockRemainingSec();
+    if (l > 0) setLockSec(l);
   }, []);
+  useEffect(() => {
+    if (lockSec <= 0) return;
+    const id = setTimeout(() => setLockSec((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [lockSec]);
 
-  function save(list) {
-    setItems(list);
-    localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(list));
+  function loadAll() {
+    setSettings(loadSettings());
+    setHidden(loadHidden());
+    try { setItems(JSON.parse(localStorage.getItem(ADMIN_STORAGE_KEY) || '[]')); } catch { setItems([]); }
+    setLists({
+      feedback: readList('dbp-feedback'), newsletter: readList('dbp-newsletter'),
+      reviews: readList('dbp-reviews'), submissions: readList('dbp-submissions'), chat: readList('dbp-chat'),
+    });
+    setModState(loadModeration());
+    setAccounts(loadAccounts());
+    setViews(loadViews());
+    setSearches(loadSearches());
+    setScores(loadScores());
+    setCustomPw(hasCustomPassword());
+    const count = (k) => readList(k).length;
+    setCounts({
+      feedback: count('dbp-feedback'), newsletter: count('dbp-newsletter'),
+      reviews: count('dbp-reviews'), submissions: count('dbp-submissions'), chat: count('dbp-chat'),
+    });
   }
+  useEffect(() => { if (ok) loadAll(); }, [ok]);
 
-  function login(e) {
+  async function login(e) {
     e.preventDefault();
-    if (pw === ADMIN_PASSWORD) setOk(true);
-    else setMsg(t.wrongPw);
+    const remaining = lockRemainingSec();
+    if (remaining > 0) { setLockSec(remaining); setMsg(fmt(t.adminLocked, { n: remaining })); return; }
+    const good = await verifyAdminPassword(pw, ADMIN_PASSWORD);
+    if (good) {
+      resetAdminFails();
+      startAdminSession();
+      setOk(true); setPw(''); setMsg('');
+    } else {
+      const l = recordAdminFail();
+      const left = MAX_FAILS - (l.fails || 0);
+      if (l.lockedUntil > Date.now()) { setLockSec(lockRemainingSec()); setMsg(fmt(t.adminLocked, { n: lockRemainingSec() })); }
+      else setMsg(fmt(t.adminFailsLeft, { n: left }));
+    }
+  }
+  function logout() {
+    endAdminSession();
+    setOk(false); setPw(''); setMsg(t.adminLoggedOut);
   }
 
+  function saveAdditions(list) {
+    setItems(list);
+    writeList(ADMIN_STORAGE_KEY, list);
+  }
   function add(e) {
     e.preventDefault();
     if (!name.trim() || !url.trim()) { setMsg(t.nameUrlRequired); return; }
@@ -56,17 +185,83 @@ export default function AdminPage() {
       priceBn: priceBn.trim(), url: url.trim(), descBn: descBn.trim(),
       added: new Date().toISOString().slice(0, 10),
     };
-    save([item, ...items]);
+    saveAdditions([item, ...items]);
     setMsg(t.addedMsg);
     setName(''); setNameBn(''); setPriceBn(''); setUrl(''); setDescBn('');
   }
-
-  function exportJson() {
-    const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+  function downloadJson(filename, data) {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'digital-bangla-projukti-admin-additions.json';
+    a.download = filename;
     a.click();
+  }
+  function exportAll() {
+    const safeAccounts = loadAccounts().map(({ pwHash, ...rest }) => rest);
+    downloadJson('digital-bangla-projukti-full-export.json', {
+      exportedAt: new Date().toISOString(), site: SITE.url,
+      settings: loadSettings(), hidden: loadHidden(), overrides: loadOverrides(),
+      additions: items, moderation: loadModeration(),
+      accounts: safeAccounts, views: loadViews(), searches: loadSearches(),
+      scores: loadScores(), shop: loadShop(),
+      lists: {
+        feedback: readList('dbp-feedback'), newsletter: readList('dbp-newsletter'),
+        reviews: readList('dbp-reviews'), submissions: readList('dbp-submissions'), chat: readList('dbp-chat'),
+      },
+    });
+    setMsg(t.adminSaved);
+  }
+  function resetToSeed() {
+    if (!window.confirm(t.adminConfirmReset)) return;
+    [SETTINGS_KEY, HIDDEN_KEY, OVERRIDES_KEY, MOD_KEY, SHOP_KEY, SCORES_KEY, STREAK_KEY, VIEWS_KEY, SEARCHES_KEY, ADMIN_STORAGE_KEY].forEach((k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } });
+    clearCustomPassword();
+    loadAll();
+    setMsg(t.adminResetDone);
+  }
+  function clearAllData() {
+    if (!window.confirm(t.adminConfirmReset)) return;
+    try {
+      Object.keys(localStorage).filter((k) => k.startsWith('dbp-')).forEach((k) => localStorage.removeItem(k));
+      Object.keys(sessionStorage).filter((k) => k.startsWith('dbp-')).forEach((k) => sessionStorage.removeItem(k));
+    } catch { /* ignore */ }
+    window.location.reload();
+  }
+
+  function updateSettings(patch) {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    saveSettings(next);
+  }
+  function updateSection(key, value) {
+    updateSettings({ sections: { ...settings.sections, [key]: value } });
+  }
+
+  async function changePassword(e) {
+    e.preventDefault();
+    const good = await verifyAdminPassword(curPw, ADMIN_PASSWORD);
+    if (!good) { setSecMsg(t.adminPwWrong); return; }
+    if (newPw.length < 6) { setSecMsg(t.adminPwShort); return; }
+    if (newPw !== newPw2) { setSecMsg(t.adminPwMismatch); return; }
+    await setAdminPassword(newPw);
+    setCurPw(''); setNewPw(''); setNewPw2('');
+    setCustomPw(true);
+    setSecMsg(t.adminPwChanged);
+  }
+
+  function fbCaption() {
+    const p = POSTS.find((x) => x.slug === fbSlug) || POSTS[0];
+    const tags = `#DigitalBanglaProjukti #${p.slug.replace(/-/g, '')} #ProjuktiBangla`;
+    return [
+      p.titleBn, '', p.bodyBn, '', p.priceBn, '',
+      p.titleEn, '', p.bodyEn, '', p.priceEn, '',
+      p.titleBl, '', p.bodyBl, '', '',
+      `${t.officialLink}: ${p.url}`, '', tags,
+    ].join('\n');
+  }
+  function copyCaption() {
+    const text = fbCaption();
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => setFbCopied(true)).catch(() => setFbCopied(false));
+    setFbCopied(true);
   }
 
   if (!ok) {
@@ -74,84 +269,388 @@ export default function AdminPage() {
       <>
         <h1>{t.adminTitle}</h1>
         <p className="muted">{t.adminSub}</p>
+        <p className="muted">{t.adminPwNote}</p>
         <form onSubmit={login}>
           <label htmlFor="pw">{t.passwordLabel}</label>
-          <input id="pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} />
-          <button className="btn" type="submit">{t.enterBtn}</button>
+          <input id="pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" />
+          <button className="btn" type="submit" disabled={lockSec > 0}>{t.enterBtn}</button>
         </form>
+        {lockSec > 0 && <p>{fmt(t.adminLocked, { n: lockSec })}</p>}
         {msg && <p>{msg}</p>}
       </>
     );
   }
 
+  const seedLists = {
+    tools: TOOLS.map((x) => ({ ...applyOverride('tools', x), _seed: true })),
+    posts: POSTS.map((x) => ({ ...applyOverride('posts', x), _seed: true })),
+    prompts: PROMPTS.map((x) => ({ ...applyOverride('prompts', x), _seed: true })),
+    guides: VIDEO_GUIDES.map((x) => ({ ...applyOverride('guides', x), _seed: true })),
+  };
+  const contentItems = seedLists[contentKind] || [];
+  const hiddenCount = (hidden[contentKind] || []).length;
+  const totalViews = Object.values(views).reduce((a, b) => a + (b || 0), 0);
+  const topPages = Object.entries(views).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const sectionLabel = (id) => t[SECTION_LABELS[id]] || id;
+
+  function openSection(id) { setSection(id); setDrawerOpen(false); setMsg(''); }
+
   return (
     <>
-      <h1>{t.adminAddTitle}</h1>
-      <p className="muted">{t.adminVerifyText}</p>
-      <form onSubmit={add}>
-        <label htmlFor="kind">{t.typeLabel}</label>
-        <select id="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="tool">{t.toolOpt}</option>
-          <option value="post">{t.postOpt}</option>
-        </select>
-        <label htmlFor="name">{t.nameEnLabel}</label>
-        <input id="name" value={name} onChange={(e) => setName(e.target.value)} />
-        <label htmlFor="nameBn">{t.nameBnLabel}</label>
-        <input id="nameBn" value={nameBn} onChange={(e) => setNameBn(e.target.value)} />
-        <label htmlFor="category">{t.categoryLabel}</label>
-        <select id="category" value={category} onChange={(e) => setCategory(e.target.value)}>
-          {['Chobi', 'Video', 'Lekha', 'Coding', 'Shikha', 'Prompt', 'Khobor', 'Nirapotta'].map((c) => (
-            <option key={c} value={c}>{catName(c, lang)}</option>
-          ))}
-        </select>
-        <label htmlFor="priceBn">{t.priceBnLabel}</label>
-        <input id="priceBn" value={priceBn} onChange={(e) => setPriceBn(e.target.value)} placeholder={t.pricePh} />
-        <label htmlFor="url">{t.officialLink}</label>
-        <input id="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
-        <label htmlFor="descBn">{t.descBnLabel}</label>
-        <textarea id="descBn" rows={3} value={descBn} onChange={(e) => setDescBn(e.target.value)} />
-        <button className="btn" type="submit">{t.addBtn}</button>
-      </form>
+      <div className="admin-topbar">
+        <button type="button" className="hamburger" onClick={() => setDrawerOpen(true)} aria-label={t.adminMenuOpen}>☰</button>
+        <h1>{sectionLabel(section)}</h1>
+        <button type="button" className="btn" onClick={logout}>{t.adminLogout}</button>
+      </div>
+      <p className="muted">{t.adminSessionNote} · {t.adminLocalNote}</p>
       {msg && <p>{msg}</p>}
 
-      <h2>{fmt(t.addedTitle, { n: items.length })}</h2>
-      {items.map((it, i) => (
-        <div key={i} className="card">
-          <strong>{it.nameBn || it.name}</strong> ({it.name}) — {it.category} — {it.priceBn}
-          <p>{it.descBn}</p>
-          <p><a href={it.url} target="_blank" rel="noreferrer">{it.url}</a></p>
-        </div>
-      ))}
-      {items.length > 0 && (
-        <p><button className="btn secondary" type="button" onClick={exportJson}>{t.downloadJson}</button></p>
+      {drawerOpen && (
+        <>
+          <div className="nav-drawer-overlay" onClick={() => setDrawerOpen(false)} />
+          <div className="nav-drawer" role="dialog" aria-label={t.adminTitle}>
+            <div className="admin-drawer-head">
+              <span>{t.adminTitle} — {SITE.nameBn}</span>
+              <button type="button" className="nav-drawer-close" onClick={() => setDrawerOpen(false)} aria-label={t.adminMenuClose}>✕</button>
+            </div>
+            <div className="nav-drawer-body">
+              {['dashboard', 'content', 'site', 'engagement', 'game', 'users', 'system', 'security'].map((g) => (
+                <div key={g} className="nav-drawer-group">
+                  <h3>{t[`admin${g[0].toUpperCase()}${g.slice(1)}`] || g}</h3>
+                  {SECTIONS.filter((s) => s.group === g).map((s) => (
+                    <button key={s.id} type="button" className={`nav-drawer-item${section === s.id ? ' active' : ''}`} onClick={() => openSection(s.id)}>
+                      <span className="nav-ico">{s.icon}</span>
+                      <span className="nav-label">{sectionLabel(s.id)}</span>
+                      <span className="nav-chev">›</span>
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <div className="nav-drawer-foot">
+              <button type="button" className="btn secondary" onClick={logout}>{t.adminLogout}</button>
+            </div>
+          </div>
+        </>
       )}
 
-      <h2>{t.localTitle}</h2>
-      <p className="muted">{t.localSub}</p>
-      {localCounts && (
-        <div className="stats-grid">
-          <div className="stat"><b>{localCounts.feedback}</b><span>{t.feedbackCount}</span></div>
-          <div className="stat"><b>{localCounts.newsletter}</b><span>{t.newsletterCount}</span></div>
-          <div className="stat"><b>{localCounts.reviews}</b><span>{t.reviewsCount}</span></div>
-          <div className="stat"><b>{localCounts.submissions}</b><span>{t.submissionsCount}</span></div>
-          <div className="stat"><b>{localCounts.chat}</b><span>{t.chatCount}</span></div>
+      {section === 'dashboard' && (
+        <div className="admin-section">
+          <div className="admin-grid">
+            <div className="stat"><b>{TOOLS.length - (hidden.tools || []).length}/{TOOLS.length}</b><span>{t.tools}</span></div>
+            <div className="stat"><b>{POSTS.length - (hidden.posts || []).length}/{POSTS.length}</b><span>{t.posts}</span></div>
+            <div className="stat"><b>{PROMPTS.length}</b><span>{t.prompts}</span></div>
+            <div className="stat"><b>{VIDEO_GUIDES.length}</b><span>{t.videoGuides}</span></div>
+            <div className="stat"><b>{QUIZ.length}</b><span>{t.quiz}</span></div>
+            <div className="stat"><b>{accounts.length}</b><span>{t.adminUsers}</span></div>
+            <div className="stat"><b>{totalViews}</b><span>{t.adminViews}</span></div>
+            <div className="stat"><b>{counts ? counts.newsletter : 0}</b><span>{t.newsletterCount}</span></div>
+            <div className="stat"><b>{counts ? counts.feedback : 0}</b><span>{t.feedbackCount}</span></div>
+            <div className="stat"><b>{counts ? counts.reviews : 0}</b><span>{t.reviewsCount}</span></div>
+            <div className="stat"><b>{counts ? counts.submissions : 0}</b><span>{t.submissionsCount}</span></div>
+            <div className="stat"><b>{counts ? counts.chat : 0}</b><span>{t.chatCount}</span></div>
+          </div>
+          <h2>{t.adminTopPages}</h2>
+          {topPages.length === 0 ? <p className="muted">{t.adminNoData}</p> : topPages.map(([p, n]) => (
+            <div key={p} className="admin-row"><div className="row-text"><strong>{p}</strong></div><span className="badge">{n} {t.adminViews}</span></div>
+          ))}
+          <h2>{t.adminTopSearches}</h2>
+          {searches.length === 0 ? <p className="muted">{t.adminNoData}</p> : searches.slice(0, 5).map((s, i) => (
+            <div key={i} className="admin-row"><div className="row-text">{s.term}<small>{s.date}</small></div></div>
+          ))}
         </div>
       )}
 
-      <h2>{t.allSections}</h2>
-      <p>
-        <a href="/">{t.home}</a>{' · '}
-        <a href="/tools">{t.tools}</a>{' · '}
-        <a href="/posts">{t.posts}</a>{' · '}
-        <a href="/prompts">{t.prompts}</a>{' · '}
-        <a href="/video-guides">{t.videoGuides}</a>{' · '}
-        <a href="/quiz">{t.quiz}</a>{' · '}
-        <a href="/reviews">{t.reviews}</a>{' · '}
-        <a href="/submit">{t.submit}</a>{' · '}
-        <a href="/points">{t.points}</a>{' · '}
-        <a href="/track">{t.track}</a>
-      </p>
-      <p className="muted">{t.changePwNote}</p>
+      {section === 'content' && (
+        <div className="admin-section">
+          <p className="muted">{t.adminContentNote}</p>
+          <p>
+            {['tools', 'posts', 'prompts', 'guides'].map((k) => (
+              <button key={k} type="button" className={`btn${contentKind === k ? '' : ' secondary'}`} onClick={() => { setContentKind(k); setEditing(null); }}>
+                {k === 'tools' ? t.adminToolsList : k === 'posts' ? t.adminPostsList : k === 'prompts' ? t.adminPromptsList : t.adminGuidesList}
+              </button>
+            ))}
+          </p>
+          <p className="muted">{fmt(t.addedTitle, { n: contentItems.length })} · {hiddenCount} {t.adminHidden}</p>
+          {contentItems.map((it) => {
+            const isHid = isHidden(contentKind, it.slug);
+            return (
+              <div key={it.slug} className="admin-row">
+                <div className="row-text">
+                  <strong>{displayName(it, lang)}</strong>
+                  {isHid && <span className="badge off">{t.adminHidden}</span>}
+                  <small>{it.category || ''}{it.priceBn ? ` — ${pick(lang, it.priceBn, it.priceEn || it.priceBn)}` : ''}</small>
+                </div>
+                <div className="row-actions">
+                  <button type="button" className="btn small secondary" onClick={() => { setHidden(toggleHidden(contentKind, it.slug)); }}>
+                    {isHid ? t.adminShow : t.adminHide}
+                  </button>
+                  {(contentKind === 'tools' || contentKind === 'posts') && (
+                    <button type="button" className="btn small secondary" onClick={() => {
+                      setEditing(it.slug);
+                      setEditFields({ name: it.name || '', nameBn: it.nameBn || '', priceBn: it.priceBn || '', priceEn: it.priceEn || '', descBn: it.descBn || '', descEn: it.descEn || '' });
+                    }}>{t.adminEdit}</button>
+                  )}
+                </div>
+                {editing === it.slug && (
+                  <div style={{ flexBasis: '100%' }}>
+                    <label>{t.nameEnLabel}</label>
+                    <input value={editFields.name} onChange={(e) => setEditFields({ ...editFields, name: e.target.value })} />
+                    <label>{t.nameBnLabel}</label>
+                    <input value={editFields.nameBn} onChange={(e) => setEditFields({ ...editFields, nameBn: e.target.value })} />
+                    <label>{t.priceBnLabel}</label>
+                    <input value={editFields.priceBn} onChange={(e) => setEditFields({ ...editFields, priceBn: e.target.value })} />
+                    <label>Price (English)</label>
+                    <input value={editFields.priceEn} onChange={(e) => setEditFields({ ...editFields, priceEn: e.target.value })} />
+                    <label>{t.descBnLabel}</label>
+                    <textarea rows={2} value={editFields.descBn} onChange={(e) => setEditFields({ ...editFields, descBn: e.target.value })} />
+                    <p>
+                      <button type="button" className="btn small" onClick={() => { saveOverride(contentKind, it.slug, editFields); setEditing(null); loadAll(); }}>{t.adminSave}</button>
+                      {' '}
+                      <button type="button" className="btn small secondary" onClick={() => { clearOverride(contentKind, it.slug); setEditing(null); loadAll(); }}>{t.adminCancel}</button>
+                    </p>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <h2>{t.adminAdditions}</h2>
+          {items.length === 0 && <p className="muted">{t.adminNoData}</p>}
+          {items.map((it, i) => (
+            <div key={i} className="admin-row">
+              <div className="row-text"><strong>{it.nameBn || it.name}</strong><small>{it.kind} — {it.category} — {it.priceBn}</small></div>
+              <div className="row-actions">
+                <button type="button" className="btn small danger secondary" onClick={() => saveAdditions(items.filter((_, j) => j !== i))}>{t.adminDelete}</button>
+              </div>
+            </div>
+          ))}
+          {items.length > 0 && <p><button className="btn secondary" type="button" onClick={() => downloadJson('digital-bangla-projukti-admin-additions.json', items)}>{t.downloadJson}</button></p>}
+          <p className="muted">{t.adminExportNote}</p>
+        </div>
+      )}
+
+      {section === 'add' && (
+        <div className="admin-section">
+          <h2>{t.adminAddTitle}</h2>
+          <p className="muted">{t.adminVerifyText}</p>
+          <form onSubmit={add}>
+            <label htmlFor="kind">{t.typeLabel}</label>
+            <select id="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="tool">{t.toolOpt}</option>
+              <option value="post">{t.postOpt}</option>
+            </select>
+            <label htmlFor="name">{t.nameEnLabel}</label>
+            <input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+            <label htmlFor="nameBn">{t.nameBnLabel}</label>
+            <input id="nameBn" value={nameBn} onChange={(e) => setNameBn(e.target.value)} />
+            <label htmlFor="category">{t.categoryLabel}</label>
+            <select id="category" value={category} onChange={(e) => setCategory(e.target.value)}>
+              {['Chobi', 'Video', 'Lekha', 'Coding', 'Shikha', 'Prompt', 'Khobor', 'Nirapotta'].map((c) => (
+                <option key={c} value={c}>{catName(c, lang)}</option>
+              ))}
+            </select>
+            <label htmlFor="priceBn">{t.priceBnLabel}</label>
+            <input id="priceBn" value={priceBn} onChange={(e) => setPriceBn(e.target.value)} placeholder={t.pricePh} />
+            <label htmlFor="url">{t.officialLink}</label>
+            <input id="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+            <label htmlFor="descBn">{t.descBnLabel}</label>
+            <textarea id="descBn" rows={3} value={descBn} onChange={(e) => setDescBn(e.target.value)} />
+            <button className="btn" type="submit">{t.addBtn}</button>
+          </form>
+          {msg && <p>{msg}</p>}
+        </div>
+      )}
+
+      {section === 'site' && (
+        <div className="admin-section">
+          <div className="admin-row">
+            <div className="row-text"><strong>{t.adminMaintenance}</strong><small>{settings.maintenance ? t.adminMaintenanceOn : ''}</small></div>
+            <Toggle checked={settings.maintenance} onChange={(v) => updateSettings({ maintenance: v })} label={t.adminMaintenance} />
+          </div>
+          <h2>{t.adminSectionsTitle}</h2>
+          {SECTION_LIST.map((key) => (
+            <div key={key} className="admin-row">
+              <div className="row-text"><strong>{t[SECTION_NAME_KEYS[key]] || key}</strong></div>
+              <Toggle checked={settings.sections[key] !== false} onChange={(v) => updateSection(key, v)} label={key} />
+            </div>
+          ))}
+          <h2>{t.adminDefaultLang}</h2>
+          <select value={settings.defaultLang} onChange={(e) => updateSettings({ defaultLang: e.target.value })}>
+            <option value="bn">বাংলা</option>
+            <option value="en">English</option>
+          </select>
+          <div className="admin-row">
+            <div className="row-text"><strong>{t.adminDefaultDark}</strong></div>
+            <Toggle checked={settings.defaultDark} onChange={(v) => updateSettings({ defaultDark: v })} label={t.adminDefaultDark} />
+          </div>
+          <label>{t.adminTaglineBn}</label>
+          <input value={settings.taglineBn} onChange={(e) => updateSettings({ taglineBn: e.target.value })} placeholder={t.tagline} />
+          <label>{t.adminTaglineEn}</label>
+          <input value={settings.taglineEn} onChange={(e) => updateSettings({ taglineEn: e.target.value })} placeholder="Learn technology in easy Bangla…" />
+          <label>{t.adminFbUrl}</label>
+          <input value={settings.facebookUrl} onChange={(e) => updateSettings({ facebookUrl: e.target.value })} />
+          <label>{t.adminFooterBn}</label>
+          <input value={settings.footerNoteBn} onChange={(e) => updateSettings({ footerNoteBn: e.target.value })} placeholder={t.footerNote} />
+          <label>{t.adminFooterEn}</label>
+          <input value={settings.footerNoteEn} onChange={(e) => updateSettings({ footerNoteEn: e.target.value })} placeholder={t.footerNote} />
+          <p><button type="button" className="btn" onClick={() => setMsg(t.adminSaved)}>{t.adminSave}</button> {msg && <span>{msg}</span>}</p>
+        </div>
+      )}
+
+      {section === 'engagement' && (
+        <div className="admin-section">
+          <p>
+            {['newsletter', 'feedback', 'reviews', 'submissions', 'chat'].map((k) => (
+              <button key={k} type="button" className={`btn${engKind === k ? '' : ' secondary'}`} onClick={() => setEngKind(k)}>
+                {k === 'newsletter' ? t.newsletterCount : k === 'feedback' ? t.feedbackCount : k === 'reviews' ? t.reviewsCount : k === 'submissions' ? t.submissionsCount : t.chatCount}
+              </button>
+            ))}
+          </p>
+          {lists[engKind].length === 0 && <p className="muted">{t.adminNoData}</p>}
+          {lists[engKind].map((it, i) => {
+            const status = (mod[engKind] || {})[i];
+            const text = it.email || it.text || it.words || it.name || '';
+            return (
+              <div key={i} className="admin-row">
+                <div className="row-text">
+                  <strong>{text}</strong>
+                  {it.name && it.email !== it.name ? <small>{it.name}{it.rating ? ` — ★${it.rating}` : ''}</small> : null}
+                  <small>{it.date || ''}</small>
+                  {status === 'approved' && <span className="badge on">{t.adminApproved}</span>}
+                  {status === 'hidden' && <span className="badge off">{t.adminRejected}</span>}
+                  {!status && <span className="badge">{t.adminPending}</span>}
+                </div>
+                <div className="row-actions">
+                  {engKind !== 'newsletter' && (
+                    <>
+                      <button type="button" className="btn small secondary" onClick={() => { const m = setMod(engKind, i, 'approved'); setModState(m); }}>{t.adminApprove}</button>
+                      <button type="button" className="btn small secondary" onClick={() => { const m = setMod(engKind, i, 'hidden'); setModState(m); }}>{t.adminReject}</button>
+                    </>
+                  )}
+                  <button type="button" className="btn small danger secondary" onClick={() => {
+                    const next = lists[engKind].filter((_, j) => j !== i);
+                    writeList(`dbp-${engKind}`, next);
+                    setLists({ ...lists, [engKind]: next });
+                  }}>{t.adminDelete}</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {section === 'facebook' && (
+        <div className="admin-section">
+          <h2>{t.adminFbGenTitle}</h2>
+          <p className="muted">{t.adminFbGenSub}</p>
+          <label>{t.adminFbPick}</label>
+          <select value={fbSlug} onChange={(e) => setFbSlug(e.target.value)}>
+            {POSTS.map((p) => <option key={p.slug} value={p.slug}>{pick(lang, p.titleBn, p.titleEn)}</option>)}
+          </select>
+          <pre className="admin-json">{fbCaption()}</pre>
+          <p>
+            <button type="button" className="btn" onClick={copyCaption}>{t.adminFbCopy}</button>
+            {' '}{fbCopied && <span>{t.adminFbCopied}</span>}
+          </p>
+          <p className="muted">{t.adminVerifyText}</p>
+        </div>
+      )}
+
+      {section === 'game' && (
+        <div className="admin-section">
+          <h2>{t.adminGameTitle}</h2>
+          <label>{t.adminQuizPoints}</label>
+          <input type="number" min="0" value={settings.pointsPerQuiz} onChange={(e) => updateSettings({ pointsPerQuiz: Number(e.target.value) || 0 })} />
+          <label>{t.adminPostPoints}</label>
+          <input type="number" min="0" value={settings.pointsPerPost} onChange={(e) => updateSettings({ pointsPerPost: Number(e.target.value) || 0 })} />
+          <label>{t.adminHintCost}</label>
+          <input type="number" min="0" value={settings.hintCost} onChange={(e) => updateSettings({ hintCost: Number(e.target.value) || 0 })} />
+          <label>{t.adminSkipCost}</label>
+          <input type="number" min="0" value={settings.skipCost} onChange={(e) => updateSettings({ skipCost: Number(e.target.value) || 0 })} />
+          <div className="admin-row">
+            <div className="row-text"><strong>{t.adminShowExplain}</strong></div>
+            <Toggle checked={settings.quizShowExplain} onChange={(v) => updateSettings({ quizShowExplain: v })} label={t.adminShowExplain} />
+          </div>
+          <div className="admin-row">
+            <div className="row-text"><strong>{t.adminDailyQuiz}</strong></div>
+            <Toggle checked={settings.quizDaily} onChange={(v) => updateSettings({ quizDaily: v })} label={t.adminDailyQuiz} />
+          </div>
+          <h2>{t.adminGameScores}</h2>
+          {scores.length === 0 ? <p className="muted">{t.quizScoresEmpty}</p> : scores.slice(0, 10).map((s, i) => (
+            <div key={i} className="admin-row"><div className="row-text"><strong>{s.score}/{s.total}</strong><small>{s.date}</small></div></div>
+          ))}
+          <p><button type="button" className="btn danger secondary" onClick={() => { try { localStorage.removeItem(SCORES_KEY); } catch { /* ignore */ } setScores([]); }}>{t.adminGameResetScores}</button></p>
+          <p>{t.adminSaved}</p>
+        </div>
+      )}
+
+      {section === 'users' && (
+        <div className="admin-section">
+          <h2>{t.adminUsersList}</h2>
+          <p className="muted">{t.authLocalNote}</p>
+          {accounts.length === 0 && <p className="muted">{t.adminNoUsers}</p>}
+          {accounts.map((a) => (
+            <div key={a.id} className="admin-row">
+              <div className="row-text">
+                <strong>{a.name}</strong>
+                {a.disabled ? <span className="badge off">{t.adminUserDisabled}</span> : <span className="badge on">{t.adminUserActive}</span>}
+                <small>{a.email} — {a.created} — {a.points || 0} {t.points} — {t.quizBest}: {a.quizBest || 0}</small>
+              </div>
+              <div className="row-actions">
+                <button type="button" className="btn small secondary" onClick={() => setViewUser(viewUser === a.id ? null : a.id)}>{t.adminUserView}</button>
+                <button type="button" className="btn small secondary" onClick={() => { updateVisitor(a.id, { disabled: !a.disabled }); loadAll(); }}>
+                  {a.disabled ? t.adminUserEnable : t.adminUserDisable}
+                </button>
+                <button type="button" className="btn small secondary" onClick={() => { updateVisitor(a.id, { points: 0 }); loadAll(); }}>{t.adminUserResetPoints}</button>
+                <button type="button" className="btn small danger secondary" onClick={() => { if (window.confirm(t.adminUserDelete)) { deleteVisitor(a.id); loadAll(); } }}>{t.adminUserDelete}</button>
+              </div>
+              {viewUser === a.id && (
+                <div style={{ flexBasis: '100%' }}>
+                  <pre className="admin-json">{JSON.stringify({ id: a.id, name: a.name, email: a.email, created: a.created, disabled: a.disabled, points: a.points, quizBest: a.quizBest }, null, 2)}</pre>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {section === 'system' && (
+        <div className="admin-section">
+          <h2>{t.adminSystem}</h2>
+          <p className="muted">{t.adminExportNote}</p>
+          <p><button type="button" className="btn" onClick={exportAll}>{t.adminExportAll}</button></p>
+          <p><button type="button" className="btn secondary" onClick={() => downloadJson('digital-bangla-projukti-admin-additions.json', items)}>{t.downloadJson}</button></p>
+          <h2>{t.adminHeadersTitle}</h2>
+          <p className="muted">{t.adminHeadersText}</p>
+          <h2>{t.adminResetSeed}</h2>
+          <p><button type="button" className="btn danger secondary" onClick={resetToSeed}>{t.adminResetSeed}</button></p>
+          <h2>{t.adminClearLocal}</h2>
+          <p><button type="button" className="btn danger" onClick={clearAllData}>{t.adminClearLocal}</button></p>
+          {msg && <p>{msg}</p>}
+        </div>
+      )}
+
+      {section === 'security' && (
+        <div className="admin-section">
+          <h2>{t.adminSecurity}</h2>
+          <p className="muted">{t.adminPwNote}</p>
+          <p className="muted">{customPw ? t.adminPwCustom : t.changePwNote}</p>
+          <form onSubmit={changePassword}>
+            <label htmlFor="curPw">{t.adminPwCurrent}</label>
+            <input id="curPw" type="password" value={curPw} onChange={(e) => setCurPw(e.target.value)} autoComplete="current-password" />
+            <label htmlFor="newPw">{t.adminPwNew}</label>
+            <input id="newPw" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" />
+            <label htmlFor="newPw2">{t.adminPwNew2}</label>
+            <input id="newPw2" type="password" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" />
+            <button className="btn" type="submit">{t.adminPwChangeTitle}</button>
+          </form>
+          {secMsg && <p>{secMsg}</p>}
+          <h2>{t.adminSessionNote}</h2>
+          <p><button type="button" className="btn secondary" onClick={logout}>{t.adminLogout}</button></p>
+          <p className="muted">{t.adminSecurityNote}</p>
+          <p className="muted">{t.adminHeadersText}</p>
+        </div>
+      )}
     </>
   );
 }

@@ -6,6 +6,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { LANG_KEY, DARK_KEY, getStrings } from '../lib/i18n';
+import { loadSettings } from '../lib/settings';
 
 const LangContext = createContext({ lang: 'bn', t: getStrings('bn'), setLang: () => {}, dark: false, toggleDark: () => {} });
 
@@ -19,9 +20,12 @@ export function LanguageProvider({ children }) {
 
   useEffect(() => {
     try {
+      const defaults = loadSettings();
       const saved = window.localStorage.getItem(LANG_KEY);
       if (saved === 'en' || saved === 'bn') setLangState(saved);
-      setDark(window.localStorage.getItem(DARK_KEY) === '1');
+      else if (defaults.defaultLang === 'en' || defaults.defaultLang === 'bn') setLangState(defaults.defaultLang);
+      const savedDark = window.localStorage.getItem(DARK_KEY);
+      setDark(savedDark === null ? Boolean(defaults.defaultDark) : savedDark === '1');
     } catch { /* keep defaults */ }
   }, []);
 

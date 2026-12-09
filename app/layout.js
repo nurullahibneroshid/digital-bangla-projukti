@@ -3,6 +3,7 @@ import { Hind_Siliguri, Plus_Jakarta_Sans } from 'next/font/google';
 import { SITE } from '../lib/data';
 import { LanguageProvider, DarkModeScript } from '../components/LanguageProvider';
 import { SiteHeader, SiteFooter } from '../components/SiteHeader';
+import ViewBeacon from '../components/ViewBeacon';
 import PwaRegister from '../components/PwaRegister';
 
 const jakarta = Plus_Jakarta_Sans({
@@ -44,6 +45,7 @@ export default function RootLayout({ children }) {
       <body className={`${jakarta.variable} ${hind.variable}`}>
         <LanguageProvider>
           <PwaRegister />
+          <ViewBeacon />
           <SiteHeader />
           <main className="container">{children}</main>
           <SiteFooter />
