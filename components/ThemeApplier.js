@@ -1,6 +1,6 @@
 // Digital Bangla Projukti — applies the saved theme site-wide, on every
 // page, before first paint (ThemeScript in <head>) and live afterwards
-// (ThemeApplier re-applies whenever the theme changes in /admin).
+// (ThemeApplier re-applies whenever the theme changes in /nurullahlogin).
 // The theme lives in localStorage only ('dbp-theme-v1'); see lib/theme.js.
 'use client';
 

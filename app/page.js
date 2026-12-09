@@ -41,7 +41,7 @@ export default function Home() {
     );
   }
 
-  // Homepage sections render in the order chosen in /admin > Theme /
+  // Homepage sections render in the order chosen in /nurullahlogin > Theme /
   // Template (theme.sectionOrder); any section missing from the saved
   // order is appended at the end. The weekly focus always follows
   // Today's Pick and the leaderboard always follows the tools directory.

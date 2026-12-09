@@ -51,7 +51,7 @@ export const NAV_GROUPS = (t, pathname) => [
       { icon: '📚', label: t.story, href: '/story', active: pathname === '/story' },
       { icon: 'ℹ️', label: t.about, href: '/about', active: pathname === '/about' },
       { icon: '👍', label: t.facebookPage, href: SITE.facebook, external: true },
-      { icon: '🔐', label: t.admin, href: '/admin', active: pathname === '/admin' },
+      { icon: '🔐', label: t.admin, href: '/nurullahlogin', active: pathname === '/nurullahlogin' },
     ],
   },
   {

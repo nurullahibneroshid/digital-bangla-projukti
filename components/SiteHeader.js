@@ -120,7 +120,7 @@ export function SiteFooter() {
         {' · '}
         <Link href="/terms">{t.terms}</Link>
         {' · '}
-        <Link href="/admin">{t.admin}</Link>
+        <Link href="/nurullahlogin">{t.admin}</Link>
       </p>
       <p className="muted">{footerNote}</p>
     </footer>

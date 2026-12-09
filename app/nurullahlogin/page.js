@@ -205,7 +205,7 @@ export default function AdminPage() {
     });
   }
   useEffect(() => { if (ok) loadAll(); }, [ok]);
-  // Deep link: /admin?section=theme (and any other section) opens that
+  // Deep link: /nurullahlogin?section=theme (and any other section) opens that
   // section directly, on any screen size. Read from the URL after login
   // (window.location, not useSearchParams, so no Suspense boundary is needed).
   useEffect(() => {

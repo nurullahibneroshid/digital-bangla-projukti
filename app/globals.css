@@ -2,7 +2,7 @@
    profile picture and cover photo. Mobile-first. */
 :root {
   /* Theme colours come from --theme-* (set by ThemeApplier from the saved
-     theme in /admin); the values after the comma are the defaults. */
+     theme in /nurullahlogin); the values after the comma are the defaults. */
   --blue: var(--theme-primary, #0b3d91);
   --blue-deep: var(--theme-header, #082a66);
   --teal: var(--theme-accent, #0e9a8b);
@@ -330,7 +330,7 @@ pre.admin-json {
 .leaderboard-table th, .leaderboard-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 .leaderboard-table tr.me { background: var(--teal-soft); }
 
-/* ---- Theme / template (set by ThemeApplier from /admin) ---- */
+/* ---- Theme / template (set by ThemeApplier from /nurullahlogin) ---- */
 /* Font size */
 html.theme-fontsize-small { font-size: 15px; }
 html.theme-fontsize-medium { font-size: 16px; }
