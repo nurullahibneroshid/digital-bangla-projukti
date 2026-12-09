@@ -2,15 +2,19 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { QUIZ } from '../../lib/extra';
+import { useLang } from '../../components/LanguageProvider';
+import { pick, fmt } from '../../lib/i18n';
 
 export default function QuizPage() {
+  const { lang, t } = useLang();
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState(null);
   const [score, setScore] = useState(0);
   const [done, setDone] = useState(false);
   const q = QUIZ[idx];
+  const options = pick(lang, q.optionsBn, q.optionsEn);
 
-  function pick(i) {
+  function choose(i) {
     if (picked !== null) return;
     setPicked(i);
     if (i === q.answer) {
@@ -29,26 +33,25 @@ export default function QuizPage() {
 
   return (
     <>
-      <h1>প্রযুক্তি কুইজ</h1>
-      <p className="muted">যাচাই করা ১০টি পোস্ট থেকে ৮টি প্রশ্ন — সঠিক উত্তরে ১০ পয়েন্ট করে। কোনো টাকা বা পুরস্কার নয়, শুধু শেখার পয়েন্ট।</p>
+      <h1>{t.quizPageTitle}</h1>
+      <p className="muted">{t.quizPageSub}</p>
       {done ? (
         <div className="card">
-          <h2>শেষ! আপনার স্কোর: {score} / {QUIZ.length}</h2>
-          <p>{score === QUIZ.length ? 'দারুণ! সবগুলো সঠিক হয়েছে।' : score >= 5 ? 'ভালো হয়েছে! ভুলগুলো পোস্ট পড়ে শিখে নিন।' : 'আবার চেষ্টা করুন — পোস্টগুলো পড়ে নিলে সহজ হবে।'}</p>
-          <p><button className="btn" type="button" onClick={restart}>আবার খেলুন</button></p>
-          <p><Link href="/posts" className="btn secondary">পোস্ট পড়ুন</Link></p>
+          <h2>{t.quizDone} {score} / {QUIZ.length}</h2>
+          <p>{score === QUIZ.length ? t.quizPerfect : score >= 5 ? t.quizGood : t.quizRetry}</p>
+          <p><button className="btn" type="button" onClick={restart}>{t.playAgain}</button></p>
+          <p><Link href="/posts" className="btn secondary">{t.readPostsBtn}</Link></p>
         </div>
       ) : (
         <div className="card">
-          <p className="muted">প্রশ্ন {idx + 1} / {QUIZ.length} · স্কোর: {score}</p>
-          <h2>{q.qBn}</h2>
-          <p className="muted">{q.qEn}</p>
-          {q.optionsBn.map((opt, i) => (
+          <p className="muted">{fmt(t.questionOf, { n: idx + 1, m: QUIZ.length, s: score })}</p>
+          <h2>{pick(lang, q.qBn, q.qEn)}</h2>
+          {options.map((opt, i) => (
             <p key={i}>
               <button
                 className="btn secondary"
                 type="button"
-                onClick={() => pick(i)}
+                onClick={() => choose(i)}
                 style={picked === i ? { background: i === q.answer ? '#0e9a8b' : '#c0392b', color: '#fff', borderColor: 'transparent' } : undefined}
               >
                 {opt}
@@ -57,9 +60,9 @@ export default function QuizPage() {
           ))}
           {picked !== null && (
             <>
-              <p>{picked === q.answer ? '✅ সঠিক!' : '❌ ভুল হয়েছে।'}</p>
-              <p>{q.explainBn}</p>
-              <p><button className="btn" type="button" onClick={next}>{idx + 1 >= QUIZ.length ? 'ফলাফল দেখুন' : 'পরের প্রশ্ন'}</button></p>
+              <p>{picked === q.answer ? t.correct : t.wrong}</p>
+              <p>{pick(lang, q.explainBn, q.explainEn)}</p>
+              <p><button className="btn" type="button" onClick={next}>{idx + 1 >= QUIZ.length ? t.seeResult : t.nextQ}</button></p>
             </>
           )}
         </div>

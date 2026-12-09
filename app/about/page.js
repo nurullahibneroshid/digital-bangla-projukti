@@ -1,32 +1,31 @@
+'use client';
 import Link from 'next/link';
 import { SITE, POSTS, TOOLS } from '../../lib/data';
+import { useLang } from '../../components/LanguageProvider';
+
 
 export default function AboutPage() {
+  const { lang, t } = useLang();
+  const p2 = t.aboutP2.split('Digital Bangla Projukti');
   return (
     <>
-      <h1>আমাদের কথা</h1>
+      <h1>{t.aboutTitle}</h1>
       <p>
-        <strong>{SITE.nameBn}</strong> — প্রযুক্তি শিখি সহজ বাংলায়। প্রতিদিন নতুন টুল, প্রম্পট
-        আর ভিডিও বানানো শেখানো হয়, বাংলাদেশ, পশ্চিমবঙ্গ আর প্রবাসের সব বাঙালির জন্য।
+        <strong>{SITE.nameBn}</strong> {t.aboutP1}
       </p>
       <p>
-        ফেসবুক পেজ: <a href={SITE.facebook} target="_blank" rel="noreferrer">Digital Bangla Projukti</a> (শিক্ষা বিভাগ)।
-        পেজে প্রতিদিন ১১টি পোস্টের লক্ষ্য থাকে, তবে শুধু যাচাইয়ে পাস করা পোস্টই দেওয়া হয়।
+        {p2[0]}<a href={SITE.facebook} target="_blank" rel="noreferrer">Digital Bangla Projukti</a>{p2[1]}
       </p>
-      <h2>যা যা আছে</h2>
+      <h2>{t.whatTitle}</h2>
       <ul>
-        <li>টুল ডিরেক্টরি — {TOOLS.length}টি যাচাই করা টুল, দাম ও অফিসিয়াল লিংকসহ।</li>
-        <li>পোস্ট — {POSTS.length}টি যাচাই করা পোস্ট, বাংলা + ইংরেজি + বাংলিশে।</li>
-        <li>প্রম্পট লাইব্রেরি — নিজের লেখা প্রম্পট, কপি করে ব্যবহার করুন।</li>
-        <li>ভিডিও গাইড — ধাপে ধাপে ভিডিও বানানো শেখা।</li>
+        <li>{TOOLS.length}{lang === 'en' ? ' ' : ''}{t.whatTools}</li>
+        <li>{POSTS.length}{lang === 'en' ? ' ' : ''}{t.whatPosts}</li>
+        <li>{t.whatPrompts}</li>
+        <li>{t.whatGuides}</li>
       </ul>
-      <h2>যাচাইয়ের নিয়ম</h2>
-      <p>
-        প্রতিটি পোস্ট প্রকাশের আগে ৫টি যাচাই করা হয়: টুলটি আসলেই আছে কি না, অফিসিয়াল লিংক ঠিক
-        কি না, দাম ঠিক কি না, খবরটি নতুন কি না, আর বাংলাদেশ থেকে ব্যবহার করা যায় কি না।
-        যাচাইয়ে ফেল করলে পোস্ট দেওয়া হয় না।
-      </p>
-      <p><Link href="/tools" className="btn">টুল দেখুন</Link></p>
+      <h2>{t.verifyTitle}</h2>
+      <p>{t.verifyText}</p>
+      <p><Link href="/tools" className="btn">{t.viewToolsBtn}</Link></p>
     </>
   );
 }

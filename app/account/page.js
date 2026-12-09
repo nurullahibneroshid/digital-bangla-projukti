@@ -1,8 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useLang } from '../../components/LanguageProvider';
+
 
 export default function AccountPage() {
+  const { t } = useLang();
   const [name, setName] = useState('');
   const [savedName, setSavedName] = useState('');
   const [points, setPoints] = useState(0);
@@ -38,27 +41,27 @@ export default function AccountPage() {
 
   return (
     <>
-      <h1>আমার অ্যাকাউন্ট</h1>
-      <p className="muted">এই অ্যাকাউন্ট শুধু এই ব্রাউজারে সংরক্ষিত হয় — কোনো সার্ভার লগইন নেই, অন্য ডিভাইসে বা ব্রাউজারে এটি দেখা যাবে না।</p>
+      <h1>{t.accountTitle}</h1>
+      <p className="muted">{t.accountSub}</p>
 
       <form className="card" onSubmit={submit}>
-        <label htmlFor="ac-name">আপনার নাম</label>
-        <input id="ac-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="আপনার নাম" required />
-        <button className="btn" type="submit">নাম সংরক্ষণ করুন</button>
-        {saved && <p>ধন্যবাদ! নামটি এই ব্রাউজারে সংরক্ষিত হয়েছে।</p>}
+        <label htmlFor="ac-name">{t.yourName}</label>
+        <input id="ac-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t.yourNamePh} required />
+        <button className="btn" type="submit">{t.saveName}</button>
+        {saved && <p>{t.thanksName}</p>}
       </form>
 
       <div className="card">
-        <h2>আমার সারসংক্ষেপ</h2>
-        <p>নাম: <strong>{savedName || '— (এখনো দেওয়া হয়নি)'}</strong></p>
-        <p>পয়েন্ট: <strong>{points}</strong> · <Link href="/points">পয়েন্ট দেখুন</Link></p>
-        <p>পছন্দের টুল: <strong>{favCount}টি</strong> · <Link href="/favourites">পছন্দের টুল দেখুন</Link></p>
-        <p>কুইজে সেরা স্কোর: <strong>{quizBest === null ? '— (এখনো খেলা হয়নি)' : quizBest}</strong> · <Link href="/quiz">কুইজ খেলুন</Link></p>
-        <p>পড়া / টিক দেওয়া পোস্ট: <strong>{readCount}টি</strong> · <Link href="/track">অগ্রগতি দেখুন</Link></p>
-        <p className="muted">এই তথ্যগুলো শুধু এই ব্রাউজারে থাকে। ব্রাউজারের ডেটা মুছে ফেললে এগুলোও মুছে যাবে।</p>
+        <h2>{t.summaryTitle}</h2>
+        <p>{t.nameRow} <strong>{savedName || t.notGiven}</strong></p>
+        <p>{t.pointsRow} <strong>{points}</strong> · <Link href="/points">{t.pointsBtn}</Link></p>
+        <p>{t.favToolsRow} <strong>{favCount}</strong> · <Link href="/favourites">{t.favourites}</Link></p>
+        <p>{t.quizBestRow} <strong>{quizBest === null ? t.notPlayed : quizBest}</strong> · <Link href="/quiz">{t.quiz}</Link></p>
+        <p>{t.readPostsRow} <strong>{readCount}</strong> · <Link href="/track">{t.track}</Link></p>
+        <p className="muted">{t.browserOnlyNote}</p>
       </div>
 
-      <p>সাইটের মালিক হলে: <Link href="/admin">অ্যাডমিন পেজে যান</Link></p>
+      <p>{t.ownerLine} <Link href="/admin">{t.goAdmin}</Link></p>
     </>
   );
 }

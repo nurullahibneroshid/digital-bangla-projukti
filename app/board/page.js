@@ -1,21 +1,20 @@
+'use client';
 import Link from 'next/link';
+import { useLang } from '../../components/LanguageProvider';
+
 
 export default function BoardPage() {
+  const { t } = useLang();
   return (
     <>
-      <h1>শেখার বোর্ড গেম</h1>
-      <p>
-        তাহনুর নুরাইজ সাইটের খাবার-ব্যবসার বোর্ড গেমের মতো এখানে একটি শেখার বোর্ড গেম
-        আসছে — প্রতিটি ঘরে একটি টুল, একটি প্রম্পট বা একটি কুইজ প্রশ্ন থাকবে।
-      </p>
+      <h1>{t.boardTitle}</h1>
+      <p>{t.boardP1}</p>
       <div className="card">
-        <h2>এখনো আসেনি</h2>
-        <p>
-          গেমটি এখনো বানানো হয়নি — কোনো তারিখ দেওয়া হয়নি। তৈরি হলে এখানেই জানানো হবে।
-          এর মধ্যে <Link href="/quiz">কুইজটি</Link> খেলে দেখতে পারেন।
-        </p>
+        <h2>{t.boardNotYet}</h2>
+        <p>{t.boardNotYetText}</p>
+        <p><Link href="/quiz">{t.playQuizBtn}</Link></p>
       </div>
-      <p><Link href="/quiz" className="btn">কুইজ খেলুন</Link></p>
+      <p><Link href="/quiz" className="btn">{t.playQuizBtn}</Link></p>
     </>
   );
 }

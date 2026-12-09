@@ -1,10 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { FACTS } from '../lib/extra';
+import { useLang } from './LanguageProvider';
+import { pick } from '../lib/i18n';
 
 // Spin wheel — points only, no real prizes. The wheel is for fun and
 // learning points on this device; nothing is sold or promised.
 export function SpinWheel() {
+  const { lang, t } = useLang();
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState(null);
   const prizes = [
@@ -31,12 +34,12 @@ export function SpinWheel() {
   }
   return (
     <div className="card">
-      <h3>ভাগ্যের চাকা — পয়েন্ট জিতুন</h3>
-      <p className="muted">শুধু শেখার পয়েন্ট — কোনো আসল পুরস্কার বা টাকা নয়। পয়েন্ট এই ব্রাউজারে থাকে।</p>
+      <h3>{t.spinTitle}</h3>
+      <p className="muted">{t.spinSub}</p>
       <button className="btn" type="button" onClick={spin} disabled={spinning}>
-        {spinning ? 'ঘুরছে…' : 'চাকা ঘোরান'}
+        {spinning ? t.spinning : t.spinBtn}
       </button>
-      {result && <p><strong>{result.labelBn}</strong> ({result.labelEn})</p>}
+      {result && <p><strong>{pick(lang, result.labelBn, result.labelEn)}</strong></p>}
     </div>
   );
 }
@@ -44,6 +47,7 @@ export function SpinWheel() {
 // Newsletter signup — saved in this browser only for now; the server-side
 // list comes once the Neon project is wired up. No email is sent anywhere.
 export function NewsletterSignup() {
+  const { t } = useLang();
   const [email, setEmail] = useState('');
   const [done, setDone] = useState(false);
   function submit(e) {
@@ -56,19 +60,20 @@ export function NewsletterSignup() {
     } catch { /* ignore */ }
     setDone(true);
   }
-  if (done) return <p className="card">ধন্যবাদ! আপনার ইমেইলটি এই ব্রাউজারে সংরক্ষিত হয়েছে — নতুন পোস্ট এলে জানানো হবে।</p>;
+  if (done) return <p className="card">{t.thanksNewsletter}</p>;
   return (
     <form className="card" onSubmit={submit}>
-      <h3>নিউজলেটার — নতুন পোস্টের খবর পান</h3>
-      <label htmlFor="nl-email">ইমেইল</label>
+      <h3>{t.newsletterTitle}</h3>
+      <label htmlFor="nl-email">{t.emailLabel}</label>
       <input id="nl-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="apnar@email.com" required />
-      <button className="btn" type="submit">যোগ দিন</button>
+      <button className="btn" type="submit">{t.joinBtn}</button>
     </form>
   );
 }
 
 // Feedback form — saved in this browser only for now.
 export function FeedbackForm() {
+  const { t } = useLang();
   const [text, setText] = useState('');
   const [done, setDone] = useState(false);
   function submit(e) {
@@ -81,25 +86,26 @@ export function FeedbackForm() {
     } catch { /* ignore */ }
     setDone(true);
   }
-  if (done) return <p className="card">ধন্যবাদ! আপনার মতামত সংরক্ষিত হয়েছে।</p>;
+  if (done) return <p className="card">{t.thanksFeedback}</p>;
   return (
     <form className="card" onSubmit={submit}>
-      <h3>মতামত দিন</h3>
-      <p className="muted">কোন টুলের গাইড চান? কোনো ভুল তথ্য পেলে জানান।</p>
-      <label htmlFor="fb-text">আপনার মতামত</label>
+      <h3>{t.feedbackTitle}</h3>
+      <p className="muted">{t.feedbackSub}</p>
+      <label htmlFor="fb-text">{t.feedbackLabel}</label>
       <textarea id="fb-text" rows={3} value={text} onChange={(e) => setText(e.target.value)} />
-      <button className="btn" type="submit">পাঠান</button>
+      <button className="btn" type="submit">{t.sendBtn}</button>
     </form>
   );
 }
 
 export function FactCards() {
+  const { lang } = useLang();
   return (
     <div>
       {FACTS.map((f, i) => (
         <article key={i} className="card">
-          <p><strong>{f.bn}</strong></p>
-          <p className="muted">{f.en}</p>
+          <p><strong>{pick(lang, f.bn, f.en)}</strong></p>
+          <p className="muted">{lang === 'en' ? f.bn : f.en}</p>
         </article>
       ))}
     </div>

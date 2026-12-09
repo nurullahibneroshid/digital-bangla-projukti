@@ -3,8 +3,11 @@ import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { POSTS, TOOLS, CATEGORIES, PROMPTS } from '../../lib/data';
+import { useLang } from '../../components/LanguageProvider';
+import { pick, fmt, catName } from '../../lib/i18n';
 
 function SearchResults() {
+  const { lang, t } = useLang();
   const params = useSearchParams();
   const q = (params.get('q') || '').trim();
   const [input, setInput] = useState(q);
@@ -13,19 +16,19 @@ function SearchResults() {
   const posts = useMemo(() => {
     if (!needle) return [];
     return POSTS.filter((p) =>
-      `${p.titleBn} ${p.titleEn} ${p.titleBl} ${p.category} ${p.source}`.toLowerCase().includes(needle)
+      `${p.titleBn} ${p.titleEn} ${p.titleBl} ${p.angleBn} ${p.angleEn} ${p.bodyBn} ${p.bodyEn} ${p.category} ${p.source}`.toLowerCase().includes(needle)
     );
   }, [needle]);
   const tools = useMemo(() => {
     if (!needle) return [];
-    return TOOLS.filter((t) =>
-      `${t.name} ${t.nameBn} ${t.descBn} ${t.category}`.toLowerCase().includes(needle)
+    return TOOLS.filter((tool) =>
+      `${tool.name} ${tool.nameBn} ${tool.descBn} ${tool.descEn} ${tool.priceBn} ${tool.priceEn} ${tool.category}`.toLowerCase().includes(needle)
     );
   }, [needle]);
   const prompts = useMemo(() => {
     if (!needle) return [];
     return PROMPTS.filter((p) =>
-      `${p.titleBn} ${p.titleEn} ${p.tool} ${p.promptBn} ${p.promptEn}`.toLowerCase().includes(needle)
+      `${p.titleBn} ${p.titleEn} ${p.tool} ${p.promptBn} ${p.promptEn} ${p.howBn} ${p.howEn}`.toLowerCase().includes(needle)
     );
   }, [needle]);
 
@@ -33,47 +36,47 @@ function SearchResults() {
 
   return (
     <>
-      <h1>খুঁজুন</h1>
-      <p className="muted">পোস্ট, টুল ও প্রম্পট — সব একসঙ্গে খুঁজুন।</p>
+      <h1>{t.searchTitle}</h1>
+      <p className="muted">{t.searchSub}</p>
 
       <form className="search-row" action="/search" method="get">
         <input
           name="q"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="খুঁজুন — যেমন: ছবি, ভিডিও, কোডিং…"
-          aria-label="খুঁজুন"
+          placeholder={t.searchPh}
+          aria-label={t.searchLabel}
         />
-        <button className="btn" type="submit">খুঁজুন</button>
+        <button className="btn" type="submit">{t.searchLabel}</button>
       </form>
 
       {!q && (
         <>
-          <h2>জনপ্রিয় বিভাগ</h2>
+          <h2>{t.popularCats}</h2>
           <p>
             {CATEGORIES.filter((c) => c !== 'Sob').map((c) => (
               <Link key={c} href={`/search?q=${encodeURIComponent(c)}`} className="btn secondary" style={{ margin: '0 6px 6px 0', display: 'inline-block' }}>
-                {c}
+                {catName(c, lang)}
               </Link>
             ))}
           </p>
-          <p className="muted">অথবা <Link href="/tools">সব টুল দেখুন</Link> · <Link href="/posts">সব পোস্ট দেখুন</Link></p>
+          <p className="muted">{t.orText} <Link href="/tools">{t.allToolsBtn}</Link> · <Link href="/posts">{t.allPostsBtn}</Link></p>
         </>
       )}
 
       {q && (
         <>
-          <p className="muted">“{q}” — {total}টি ফলাফল পাওয়া গেছে।</p>
-          {total === 0 && <p className="card">কিছু পাওয়া যায়নি — অন্য শব্দ দিয়ে খুঁজে দেখুন, অথবা বিভাগ দিয়ে দেখুন।</p>}
+          <p className="muted">{fmt(t.resultsFor, { q, n: total })}</p>
+          {total === 0 && <p className="card">{t.noResults}</p>}
 
           {posts.length > 0 && (
             <>
-              <h2>পোস্ট ({posts.length}টি)</h2>
+              <h2>{fmt(t.postsResults, { n: posts.length })}</h2>
               {posts.map((p) => (
                 <article key={p.slug} className="card">
-                  <span className="chip">{p.category}</span>
-                  <h3><Link href={`/posts/${p.slug}`}>{p.titleBn}</Link></h3>
-                  <p className="muted">{p.titleEn}</p>
+                  <span className="chip">{catName(p.category, lang)}</span>
+                  <h3><Link href={`/posts/${p.slug}`}>{pick(lang, p.titleBn, p.titleEn)}</Link></h3>
+                  <p>{pick(lang, p.angleBn, p.angleEn)}</p>
                 </article>
               ))}
             </>
@@ -81,13 +84,13 @@ function SearchResults() {
 
           {tools.length > 0 && (
             <>
-              <h2>টুল ({tools.length}টি)</h2>
-              {tools.map((t) => (
-                <article key={t.slug} className="card">
-                  <span className="chip">{t.category}</span>
-                  <h3><Link href="/tools">{t.nameBn} ({t.name})</Link></h3>
-                  <p>{t.descBn}</p>
-                  <p className="price">{t.priceBn}</p>
+              <h2>{fmt(t.toolsResults, { n: tools.length })}</h2>
+              {tools.map((tool) => (
+                <article key={tool.slug} className="card">
+                  <span className="chip">{catName(tool.category, lang)}</span>
+                  <h3><Link href="/tools">{pick(lang, `${tool.nameBn} (${tool.name})`, tool.name)}</Link></h3>
+                  <p>{pick(lang, tool.descBn, tool.descEn)}</p>
+                  <p className="price">{pick(lang, tool.priceBn, tool.priceEn)}</p>
                 </article>
               ))}
             </>
@@ -95,12 +98,12 @@ function SearchResults() {
 
           {prompts.length > 0 && (
             <>
-              <h2>প্রম্পট ({prompts.length}টি)</h2>
+              <h2>{fmt(t.promptsResults, { n: prompts.length })}</h2>
               {prompts.map((p) => (
                 <article key={p.slug} className="card">
-                  <h3><Link href="/prompts">{p.titleBn}</Link></h3>
-                  <p className="muted">{p.tool} · {p.titleEn}</p>
-                  <p>{p.promptBn}</p>
+                  <h3><Link href="/prompts">{pick(lang, p.titleBn, p.titleEn)}</Link></h3>
+                  <p className="muted">{p.tool}</p>
+                  <p>{pick(lang, p.promptBn, p.promptEn)}</p>
                 </article>
               ))}
             </>
@@ -112,8 +115,9 @@ function SearchResults() {
 }
 
 export default function SearchPage() {
+  const { t } = useLang();
   return (
-    <Suspense fallback={<><h1>খুঁজুন</h1><p className="muted">খুঁজছি…</p></>}>
+    <Suspense fallback={<><h1>{t.searchTitle}</h1><p className="muted">{t.searching}</p></>}>
       <SearchResults />
     </Suspense>
   );

@@ -113,7 +113,7 @@ export function SiteFooter() {
         {' · '}
         <Link href="/admin">{t.admin}</Link>
       </p>
-      <p className="muted">সব পোস্ট যাচাই করে দেওয়া হয় — ভুল তথ্য পেলে জানাবেন।</p>
+      <p className="muted">{t.footerNote}</p>
     </footer>
   );
 }

@@ -4,11 +4,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { readRecent, recordRecent } from '../lib/recent';
+import { useLang } from './LanguageProvider';
 
 export function RecentlyViewed() {
+  const { t } = useLang();
   const [items, setItems] = useState([]);
   useEffect(() => { setItems(readRecent()); }, []);
-  if (!items.length) return <p className="muted">এখনো কিছু দেখা হয়নি — টুল বা পোস্ট খুললে এখানে দেখা যাবে।</p>;
+  if (!items.length) return <p className="muted">{t.recentEmpty}</p>;
   return (
     <ul>
       {items.map((it) => (

@@ -1,11 +1,16 @@
+'use client';
+import { useLang } from '../../components/LanguageProvider';
+
+
 export default function PrivacyPage() {
+  const { t } = useLang();
   return (
     <>
-      <h1>গোপনীয়তা নীতি</h1>
-      <p>এই সাইটে আপনার অ্যাকাউন্ট খোলার ব্যবস্থা নেই — তাই আপনার নাম, ইমেইল বা পাসওয়ার্ড সার্ভারে জমা হয় না।</p>
-      <p>নিউজলেটার, মতামত, কুইজের পয়েন্ট আর অগ্রগতির তথ্য শুধু আপনার নিজের ব্রাউজারে থাকে। ডেটাবেস চালু হলে সেটি এখানে জানিয়ে দেওয়া হবে।</p>
-      <p>টুলের অফিসিয়াল লিংকে গেলে সেই সাইটের নিজের নীতি প্রযোজ্য হবে।</p>
-      <p>যোগাযোগ: ফেসবুক পেজ — Digital Bangla Projukti।</p>
+      <h1>{t.privacyTitle}</h1>
+      <p>{t.privacyP1}</p>
+      <p>{t.privacyP2}</p>
+      <p>{t.privacyP3}</p>
+      <p>{t.privacyP4}</p>
     </>
   );
 }

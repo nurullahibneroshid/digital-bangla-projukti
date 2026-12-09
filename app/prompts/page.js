@@ -1,20 +1,20 @@
+'use client';
 import { PROMPTS } from '../../lib/data';
+import { useLang } from '../../components/LanguageProvider';
+import { pick } from '../../lib/i18n';
 
 export default function PromptsPage() {
+  const { lang, t } = useLang();
   return (
     <>
-      <h1>প্রম্পট লাইব্রেরি</h1>
-      <p className="muted">
-        ডিজিটাল বাংলা প্রযুক্তির নিজের লেখা প্রম্পট — যাচাই করা টুলগুলোর জন্য। কপি করে নিজের কাজে ব্যবহার করুন।
-      </p>
+      <h1>{t.promptsTitle}</h1>
+      <p className="muted">{t.promptsSub}</p>
       {PROMPTS.map((pr) => (
         <article key={pr.slug} className="card">
           <span className="chip">{pr.tool}</span>
-          <h3>{pr.titleBn}</h3>
-          <p>{pr.titleEn}</p>
-          <pre className="prompt">{pr.promptBn}</pre>
-          <p>{pr.howBn}</p>
-          <p className="muted">{pr.howEn}</p>
+          <h3>{pick(lang, pr.titleBn, pr.titleEn)}</h3>
+          <pre className="prompt">{pick(lang, pr.promptBn, pr.promptEn)}</pre>
+          <p>{pick(lang, pr.howBn, pr.howEn)}</p>
         </article>
       ))}
     </>

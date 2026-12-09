@@ -1,10 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useLang } from '../../components/LanguageProvider';
+import { fmt } from '../../lib/i18n';
 
 const KEY = 'dbp-reviews';
 
 export default function ReviewsPage() {
+  const { lang, t } = useLang();
   const [reviews, setReviews] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [name, setName] = useState('');
@@ -36,33 +39,33 @@ export default function ReviewsPage() {
 
   return (
     <>
-      <h1>রিভিউ</h1>
-      <p className="muted">এই সাইটের টুল ও পোস্ট সম্পর্কে আপনার মতামত। রিভিউ শুধু এই ব্রাউজারে সংরক্ষিত হয় — সাইটজুড়ে প্রকাশিত হয় না।</p>
+      <h1>{t.reviewsTitle}</h1>
+      <p className="muted">{t.reviewsSub}</p>
 
       {loaded && reviews.length === 0 && (
-        <p className="card">এখনো কোনো রিভিউ নেই — আপনিই প্রথম লিখুন!</p>
+        <p className="card">{t.noReviews}</p>
       )}
 
       <form className="card" onSubmit={submit}>
-        <h2>আপনার রিভিউ লিখুন</h2>
-        <label htmlFor="rv-name">আপনার নাম</label>
-        <input id="rv-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="আপনার নাম" required />
-        <label htmlFor="rv-rating">রেটিং</label>
-        <select id="rv-rating" value={rating} onChange={(e) => setRating(Number(e.target.value))} aria-label="রেটিং">
+        <h2>{t.writeReview}</h2>
+        <label htmlFor="rv-name">{t.yourName}</label>
+        <input id="rv-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t.yourNamePh} required />
+        <label htmlFor="rv-rating">{t.ratingLabel}</label>
+        <select id="rv-rating" value={rating} onChange={(e) => setRating(Number(e.target.value))} aria-label={t.ratingLabel}>
           {[5, 4, 3, 2, 1].map((n) => (
-            <option key={n} value={n}>{'★'.repeat(n)}{'☆'.repeat(5 - n)} ({n}/৫)</option>
+            <option key={n} value={n}>{'★'.repeat(n)}{'☆'.repeat(5 - n)} ({n}/{lang === 'en' ? '5' : '৫'})</option>
           ))}
         </select>
-        <label htmlFor="rv-words">আপনার কথা</label>
-        <textarea id="rv-words" rows={4} value={words} onChange={(e) => setWords(e.target.value)} placeholder="কোন টুলটি কাজে লেগেছে, কী ভালো লেগেছে…" required />
-        <button className="btn" type="submit">রিভিউ জমা দিন</button>
-        {saved && <p>ধন্যবাদ! আপনার রিভিউটি এই ব্রাউজারে সংরক্ষিত হয়েছে।</p>}
+        <label htmlFor="rv-words">{t.yourWords}</label>
+        <textarea id="rv-words" rows={4} value={words} onChange={(e) => setWords(e.target.value)} placeholder={t.yourWordsPh} required />
+        <button className="btn" type="submit">{t.submitReview}</button>
+        {saved && <p>{t.thanksReview}</p>}
       </form>
 
       {reviews.length > 0 && (
         <>
-          <h2>সংরক্ষিত রিভিউ ({reviews.length}টি)</h2>
-          <p className="muted">এই রিভিউগুলো শুধু আপনার ব্রাউজারে আছে — অন্য কেউ এগুলো দেখতে পাবে না।</p>
+          <h2>{fmt(t.savedReviews, { n: reviews.length })}</h2>
+          <p className="muted">{t.savedReviewsSub}</p>
           {reviews.map((r, i) => (
             <article key={i} className="card">
               <p><strong>{r.name}</strong> · {'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)} · <span className="muted">{r.date}</span></p>
@@ -71,7 +74,7 @@ export default function ReviewsPage() {
           ))}
         </>
       )}
-      <p><Link href="/tools">টুল দেখুন</Link> · <Link href="/">হোমে ফিরুন</Link></p>
+      <p><Link href="/tools">{t.viewToolsBtn}</Link> · <Link href="/">{t.backHome}</Link></p>
     </>
   );
 }

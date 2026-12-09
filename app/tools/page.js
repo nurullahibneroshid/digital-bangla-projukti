@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { TOOLS, CATEGORIES } from '../../lib/data';
 import { recordRecent } from '../../lib/recent';
+import { useLang } from '../../components/LanguageProvider';
+import { pick, fmt, catName } from '../../lib/i18n';
 
 // Mood search — "what do I want to do?" maps to a category, like the
 // Tahnur site's mood search. Voice search uses the browser's speech
@@ -18,14 +20,16 @@ const MOODS = [
 ];
 
 export default function ToolsPage() {
+  const { t } = useLang();
   return (
-    <Suspense fallback={<p>টুল আনা হচ্ছে…</p>}>
+    <Suspense fallback={<p>{t.loadingTools}</p>}>
       <ToolsPageInner />
     </Suspense>
   );
 }
 
 function ToolsPageInner() {
+  const { lang, t } = useLang();
   const searchParams = useSearchParams();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('Sob');
@@ -56,48 +60,52 @@ function ToolsPageInner() {
     localStorage.setItem('dbp-favs', JSON.stringify(next));
   }
 
+  function toolName(tool) {
+    return pick(lang, `${tool.nameBn} (${tool.name})`, tool.name);
+  }
+
   function voiceSearch() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { setVoiceNote('এই ব্রাউজারে ভয়েস সার্চ চলে না — লিখে খুঁজুন।'); return; }
+    if (!SR) { setVoiceNote(t.voiceNotSupported); return; }
     const rec = new SR();
-    rec.lang = 'bn-BD';
+    rec.lang = lang === 'en' ? 'en-US' : 'bn-BD';
     setListening(true);
-    setVoiceNote('শুনছি… বলুন, কী খুঁজছেন?');
+    setVoiceNote(t.voiceListening);
     rec.onresult = (e) => {
       const text = e.results[0][0].transcript;
       setQ(text);
-      setVoiceNote(`শুনেছি: “${text}”`);
+      setVoiceNote(fmt(t.voiceHeard, { q: text }));
       setListening(false);
     };
-    rec.onerror = () => { setVoiceNote('ভয়েস শোনা যায়নি — লিখে খুঁজুন।'); setListening(false); };
+    rec.onerror = () => { setVoiceNote(t.voiceFailed); setListening(false); };
     rec.onend = () => setListening(false);
     rec.start();
   }
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return TOOLS.filter((t) => {
-      if (favOnly && !favs.includes(t.slug)) return false;
-      if (cat !== 'Sob' && t.category !== cat) return false;
-      if (price === 'Free' && !t.priceBn.includes('ফ্রি')) return false;
-      if (price === 'Paid' && t.priceBn.includes('ফ্রি')) return false;
+    return TOOLS.filter((tool) => {
+      if (favOnly && !favs.includes(tool.slug)) return false;
+      if (cat !== 'Sob' && tool.category !== cat) return false;
+      if (price === 'Free' && !tool.priceBn.includes('ফ্রি')) return false;
+      if (price === 'Paid' && tool.priceBn.includes('ফ্রি')) return false;
       if (!needle) return true;
-      return `${t.name} ${t.nameBn} ${t.descBn} ${t.maker}`.toLowerCase().includes(needle);
+      return `${tool.name} ${tool.nameBn} ${tool.descBn} ${tool.descEn} ${tool.maker}`.toLowerCase().includes(needle);
     });
   }, [q, cat, price, favOnly, favs]);
 
   const suggestions = useMemo(() => {
     if (!list.length) return [];
-    const seen = new Set(list.map((t) => t.slug));
-    return TOOLS.filter((t) => !seen.has(t.slug)).slice(0, 3);
+    const seen = new Set(list.map((tool) => tool.slug));
+    return TOOLS.filter((tool) => !seen.has(tool.slug)).slice(0, 3);
   }, [list]);
 
   return (
     <>
-      <h1>টুল ডিরেক্টরি</h1>
-      <p className="muted">শুধু যাচাই করা টুল — দাম ও অফিসিয়াল লিংকসহ। নতুন টুল যাচাই করে তবেই যোগ করা হয়।</p>
+      <h1>{t.toolsTitle}</h1>
+      <p className="muted">{t.toolsSub}</p>
 
-      <h2>আপনার মন কী চায়?</h2>
+      <h2>{t.moodTitle}</h2>
       <p>
         {MOODS.map((m) => (
           <button
@@ -107,71 +115,70 @@ function ToolsPageInner() {
             style={{ margin: '0 6px 6px 0' }}
             onClick={() => { setCat(m.cat); setMood(m.cat); }}
           >
-            {m.labelBn}
+            {pick(lang, m.labelBn, m.labelEn)}
           </button>
         ))}
-        {mood && <button type="button" className="btn" onClick={() => { setCat('Sob'); setMood(null); }}>সব দেখুন</button>}
+        {mood && <button type="button" className="btn" onClick={() => { setCat('Sob'); setMood(null); }}>{t.showAllTools}</button>}
       </p>
 
       <div className="search-row">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="টুল খুঁজুন — যেমন: ছবি, ভিডিও, কোডিং…"
-          aria-label="টুল খুঁজুন"
+          placeholder={t.toolsSearchPh}
+          aria-label={t.toolsSearchPh}
         />
-        <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="বিভাগ">
+        <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label={t.categoryLabel}>
           {CATEGORIES.map((c) => (
-            <option key={c} value={c}>{c === 'Sob' ? 'সব বিভাগ' : c}</option>
+            <option key={c} value={c}>{c === 'Sob' ? t.catAll : catName(c, lang)}</option>
           ))}
         </select>
-        <select value={price} onChange={(e) => setPrice(e.target.value)} aria-label="দাম">
-          <option value="Sob">সব দাম</option>
-          <option value="Free">ফ্রি</option>
-          <option value="Paid">পেইড</option>
+        <select value={price} onChange={(e) => setPrice(e.target.value)} aria-label={t.priceLabel}>
+          <option value="Sob">{t.priceAll}</option>
+          <option value="Free">{t.free}</option>
+          <option value="Paid">{t.paid}</option>
         </select>
         <button className="btn secondary" type="button" onClick={voiceSearch} disabled={listening}>
-          {listening ? 'শুনছি…' : '🎤 ভয়েসে খুঁজুন'}
+          {listening ? t.listening : t.voiceSearch}
         </button>
         <button className={favOnly ? 'btn' : 'btn secondary'} type="button" onClick={() => setFavOnly((v) => !v)} aria-pressed={favOnly}>
-          ♥ {favOnly ? 'সব টুল দেখুন' : 'শুধু পছন্দের'}
+          ♥ {favOnly ? t.showAllTools : t.favOnly}
         </button>
       </div>
       {voiceNote && <p className="muted">{voiceNote}</p>}
-      <p className="muted">{list.length}টি টুল পাওয়া গেছে। {favs.length > 0 && `পছন্দের: ${favs.length}টি।`}</p>
+      <p className="muted">{fmt(t.toolsFound, { n: list.length })}{favs.length > 0 ? ` ${fmt(t.favsCount, { n: favs.length })}` : ''}</p>
 
-      {list.map((t) => (
-        <article key={t.slug} className="card">
-          <span className="chip">{t.category}</span>
-          <span className="chip">{t.maker}</span>
-          <span className={t.priceBn.includes('ফ্রি') && !t.priceBn.includes('পেইড') ? 'chip free' : 'chip paid'}>
-            {t.priceBn.includes('ফ্রি') && !t.priceBn.includes('পেইড') ? 'ফ্রি' : 'পেইড'}
+      {list.map((tool) => (
+        <article key={tool.slug} className="card">
+          <span className="chip">{catName(tool.category, lang)}</span>
+          <span className="chip">{tool.maker}</span>
+          <span className={tool.priceBn.includes('ফ্রি') && !tool.priceBn.includes('পেইড') ? 'chip free' : 'chip paid'}>
+            {tool.priceBn.includes('ফ্রি') && !tool.priceBn.includes('পেইড') ? t.free : t.paid}
           </span>
-          <h3>{t.nameBn} ({t.name})</h3>
-          <p>{t.descBn}</p>
-          <p>{t.descEn}</p>
-          <p className="price">{t.priceBn}</p>
+          <h3>{toolName(tool)}</h3>
+          <p>{pick(lang, tool.descBn, tool.descEn)}</p>
+          <p className="price">{pick(lang, tool.priceBn, tool.priceEn)}</p>
           <p>
-            <a href={t.url} target="_blank" rel="noreferrer" onClick={() => recordRecent({ title: `${t.nameBn} (${t.name})`, href: '/tools' })}>অফিসিয়াল লিংক</a>
+            <a href={tool.url} target="_blank" rel="noreferrer" onClick={() => recordRecent({ title: toolName(tool), href: '/tools' })}>{t.officialLink}</a>
             {' · '}
-            <Link href={`/posts/${t.postSlug}`}>এই টুলের পোস্ট পড়ুন</Link>
+            <Link href={`/posts/${tool.postSlug}`}>{t.readPostLink}</Link>
             {' · '}
-            <button type="button" className="btn secondary" onClick={() => toggleFav(t.slug)}>
-              {favs.includes(t.slug) ? '★ পছন্দে আছে' : '☆ পছন্দে রাখুন'}
+            <button type="button" className="btn secondary" onClick={() => toggleFav(tool.slug)}>
+              {favs.includes(tool.slug) ? t.favAdded : t.favAdd}
             </button>
           </p>
         </article>
       ))}
-      {list.length === 0 && <p>কোনো টুল পাওয়া যায়নি — অন্য শব্দ দিয়ে খুঁজে দেখুন।</p>}
+      {list.length === 0 && <p>{t.noTools}</p>}
 
       {suggestions.length > 0 && (
         <>
-          <h2>আরও দেখুন</h2>
-          {suggestions.map((t) => (
-            <article key={t.slug} className="card">
-              <h3>{t.nameBn} ({t.name})</h3>
-              <p>{t.descBn}</p>
-              <p><Link href={`/posts/${t.postSlug}`}>পোস্ট পড়ুন</Link></p>
+          <h2>{t.moreTitle}</h2>
+          {suggestions.map((tool) => (
+            <article key={tool.slug} className="card">
+              <h3>{toolName(tool)}</h3>
+              <p>{pick(lang, tool.descBn, tool.descEn)}</p>
+              <p><Link href={`/posts/${tool.postSlug}`}>{t.readPostLink}</Link></p>
             </article>
           ))}
         </>

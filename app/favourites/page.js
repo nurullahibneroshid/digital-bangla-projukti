@@ -2,8 +2,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { TOOLS } from '../../lib/data';
+import { useLang } from '../../components/LanguageProvider';
+import { pick, catName } from '../../lib/i18n';
 
 export default function FavouritesPage() {
+  const { lang, t } = useLang();
   const [favs, setFavs] = useState([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -20,34 +23,34 @@ export default function FavouritesPage() {
     localStorage.setItem('dbp-favs', JSON.stringify(next));
   }
 
-  const list = TOOLS.filter((t) => favs.includes(t.slug));
+  const list = TOOLS.filter((tool) => favs.includes(tool.slug));
 
   return (
     <>
-      <h1>পছন্দের টুল</h1>
-      <p className="muted">আপনার পছন্দের টুলগুলো — শুধু এই ব্রাউজারে সংরক্ষিত থাকে।</p>
+      <h1>{t.favTitle}</h1>
+      <p className="muted">{t.favSub}</p>
 
       {loaded && list.length === 0 && (
-        <p className="card">এখনো কোনো পছন্দের টুল নেই — <Link href="/tools">টুল ডিরেক্টরিতে</Link> গিয়ে কোনো টুলের পাশের হার্ট (☆) টিপুন।</p>
+        <p className="card">{t.noFavPre} <Link href="/tools">{t.toolsDirTitle}</Link> {t.noFavMid}</p>
       )}
 
-      {list.map((t) => (
-        <article key={t.slug} className="card">
-          <span className="chip">{t.category}</span>
-          <span className="chip">{t.maker}</span>
-          <h3>{t.nameBn} ({t.name})</h3>
-          <p>{t.descBn}</p>
-          <p className="price">{t.priceBn}</p>
+      {list.map((tool) => (
+        <article key={tool.slug} className="card">
+          <span className="chip">{catName(tool.category, lang)}</span>
+          <span className="chip">{tool.maker}</span>
+          <h3>{lang === 'en' ? tool.name : `${tool.nameBn} (${tool.name})`}</h3>
+          <p>{pick(lang, tool.descBn, tool.descEn)}</p>
+          <p className="price">{pick(lang, tool.priceBn, tool.priceEn)}</p>
           <p>
-            <a href={t.url} target="_blank" rel="noreferrer">অফিসিয়াল লিংক</a>
+            <a href={tool.url} target="_blank" rel="noreferrer">{t.officialLink}</a>
             {' · '}
-            <Link href={`/posts/${t.postSlug}`}>এই টুলের পোস্ট পড়ুন</Link>
+            <Link href={`/posts/${tool.postSlug}`}>{t.readPostLink}</Link>
             {' · '}
-            <button type="button" className="btn secondary" onClick={() => remove(t.slug)}>পছন্দ থেকে সরান</button>
+            <button type="button" className="btn secondary" onClick={() => remove(tool.slug)}>{t.removeFav}</button>
           </p>
         </article>
       ))}
-      <p><Link href="/tools">সব টুল দেখুন</Link></p>
+      <p><Link href="/tools">{t.allToolsBtn}</Link></p>
     </>
   );
 }

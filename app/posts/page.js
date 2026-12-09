@@ -1,23 +1,23 @@
+'use client';
 import Link from 'next/link';
-import { getPosts } from '../../lib/db';
+import { POSTS } from '../../lib/data';
+import { useLang } from '../../components/LanguageProvider';
+import { pick, catName } from '../../lib/i18n';
 
-export default async function PostsPage() {
-  const posts = await getPosts();
+export default function PostsPage() {
+  const { lang, t } = useLang();
   return (
     <>
-      <h1>পোস্ট</h1>
-      <p className="muted">
-        প্রতিটি পোস্ট ৫টি যাচাই শেষে প্রকাশ করা হয়: টুলটি আসলেই আছে কি না, অফিসিয়াল লিংক ঠিক কি না,
-        দাম ঠিক কি না, খবরটি নতুন কি না, আর বাংলাদেশ থেকে ব্যবহার করা যায় কি না। ফেল করা পোস্ট এখানে নেই।
-      </p>
-      {posts.map((p) => (
+      <h1>{t.postsTitle}</h1>
+      <p className="muted">{t.postsSub}</p>
+      {POSTS.map((p) => (
         <article key={p.slug} className="card">
-          <span className="chip">{p.category}</span>
+          <span className="chip">{catName(p.category, lang)}</span>
           <span className="chip">{p.source}</span>
           <span className="muted">{p.date}</span>
-          <h3><Link href={`/posts/${p.slug}`}>{p.titleBn}</Link></h3>
-          <p>{p.angleBn}</p>
-          <p className="price">{p.priceBn}</p>
+          <h3><Link href={`/posts/${p.slug}`}>{pick(lang, p.titleBn, p.titleEn)}</Link></h3>
+          <p>{pick(lang, p.angleBn, p.angleEn)}</p>
+          <p className="price">{pick(lang, p.priceBn, p.priceEn)}</p>
         </article>
       ))}
     </>

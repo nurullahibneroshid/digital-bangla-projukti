@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useLang } from './LanguageProvider';
 
 const KEY = 'dbp-chat';
 const FACEBOOK = 'https://www.facebook.com/profile.php?id=61597072573703';
 
 export default function ChatBox() {
+  const { t } = useLang();
   const [messages, setMessages] = useState([]);
   const [name, setName] = useState('');
   const [text, setText] = useState('');
@@ -32,19 +34,19 @@ export default function ChatBox() {
 
   return (
     <div className="card">
-      <h3>আমাদের সঙ্গে কথা বলুন</h3>
-      <p className="muted">আপনার বার্তাটি এই ব্রাউজারে সংরক্ষিত হয়। মালিক ফেসবুক পেজে উত্তর দেন — <a href={FACEBOOK} target="_blank" rel="noreferrer">ফেসবুক পেজে যান</a>।</p>
+      <h3>{t.chatTitle}</h3>
+      <p className="muted">{t.chatSub} <a href={FACEBOOK} target="_blank" rel="noreferrer">{t.fbPageLink}</a></p>
       <form onSubmit={submit}>
-        <label htmlFor="cb-name">আপনার নাম</label>
-        <input id="cb-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="আপনার নাম" required />
-        <label htmlFor="cb-msg">বার্তা</label>
-        <textarea id="cb-msg" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="আপনার বার্তা লিখুন…" required />
-        <button className="btn" type="submit">বার্তা পাঠান</button>
-        {sent && <p>ধন্যবাদ! বার্তাটি সংরক্ষিত হয়েছে — দ্রুত উত্তরের জন্য ফেসবুক পেজে মেসেজ করুন।</p>}
+        <label htmlFor="cb-name">{t.yourName}</label>
+        <input id="cb-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t.yourNamePh} required />
+        <label htmlFor="cb-msg">{t.messageLabel}</label>
+        <textarea id="cb-msg" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={t.messagePh} required />
+        <button className="btn" type="submit">{t.sendMsg}</button>
+        {sent && <p>{t.thanksChat}</p>}
       </form>
       {messages.length > 0 && (
         <div>
-          <h4>আপনার বার্তাগুলো</h4>
+          <h4>{t.yourMessages}</h4>
           {messages.map((m, i) => (
             <p key={i}><strong>{m.name}</strong> <span className="muted">({m.date})</span>: {m.text}</p>
           ))}

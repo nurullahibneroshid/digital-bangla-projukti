@@ -1,17 +1,20 @@
+'use client';
 import { PLANS } from '../../lib/extra';
+import { useLang } from '../../components/LanguageProvider';
+import { pick } from '../../lib/i18n';
 
 export default function PlansPage() {
+  const { lang, t } = useLang();
   return (
     <>
-      <h1>শেখার পরিকল্পনা — ৭ দিনের পথ</h1>
-      <p className="muted">প্রতিটি পরিকল্পনা শুধু যাচাই করা, বেশিরভাগ ফ্রি উপাদান দিয়ে সাজানো। কোনো কোর্স বিক্রি করা হয় না।</p>
+      <h1>{t.plansTitle}</h1>
+      <p className="muted">{t.plansSub}</p>
       {PLANS.map((p) => (
         <article key={p.slug} className="card">
-          <h2>{p.titleBn}</h2>
-          <p className="muted">{p.titleEn}</p>
+          <h2>{pick(lang, p.titleBn, p.titleEn)}</h2>
           <ol>
-            {p.daysBn.map((d, i) => (
-              <li key={i}>{d}<br /><span className="muted">{p.daysEn[i]}</span></li>
+            {pick(lang, p.daysBn, p.daysEn).map((d, i) => (
+              <li key={i}>{d}</li>
             ))}
           </ol>
         </article>

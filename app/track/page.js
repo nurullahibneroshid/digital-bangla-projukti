@@ -2,8 +2,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { POSTS, TOOLS } from '../../lib/data';
+import { useLang } from '../../components/LanguageProvider';
+import { pick, fmt, catName } from '../../lib/i18n';
 
 export default function TrackPage() {
+  const { lang, t } = useLang();
   const [read, setRead] = useState([]);
   const [points, setPoints] = useState(0);
   useEffect(() => {
@@ -24,9 +27,9 @@ export default function TrackPage() {
   }
   return (
     <>
-      <h1>আমার অগ্রগতি</h1>
-      <p>পড়া হয়েছে: <strong>{read.length} / {POSTS.length}</strong> পোস্ট · পয়েন্ট: <strong>{points}</strong></p>
-      <p className="muted">পড়া শেষ হলে টিক দিন — প্রতিটি পোস্টে ৫ পয়েন্ট। অগ্রগতি শুধু এই ব্রাউজারে থাকে।</p>
+      <h1>{t.trackTitle}</h1>
+      <p>{fmt(t.readSummary, { n: read.length, m: POSTS.length, p: points })}</p>
+      <p className="muted">{t.trackSub}</p>
       {POSTS.map((p) => (
         <article key={p.slug} className="card">
           <p>
@@ -37,14 +40,14 @@ export default function TrackPage() {
                 onChange={() => toggle(p.slug)}
                 style={{ width: 'auto', marginRight: 8 }}
               />
-              <Link href={`/posts/${p.slug}`}>{p.titleBn}</Link>
+              <Link href={`/posts/${p.slug}`}>{pick(lang, p.titleBn, p.titleEn)}</Link>
             </label>
           </p>
-          <p className="muted">{p.category} · {p.date}</p>
+          <p className="muted">{catName(p.category, lang)} · {p.date}</p>
         </article>
       ))}
-      <h2>টুল দেখা হয়েছে</h2>
-      <p className="muted">{TOOLS.length}টি যাচাই করা টুল ডিরেক্টরিতে আছে — <Link href="/tools">টুল দেখুন</Link>।</p>
+      <h2>{t.toolsSeenTitle}</h2>
+      <p className="muted">{TOOLS.length}{lang === 'en' ? ' ' : ''}{t.toolsSeenText} <Link href="/tools">{t.viewToolsBtn}</Link></p>
     </>
   );
 }

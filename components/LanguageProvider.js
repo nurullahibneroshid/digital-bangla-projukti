@@ -30,6 +30,10 @@ export function LanguageProvider({ children }) {
     try { window.localStorage.setItem(DARK_KEY, dark ? '1' : '0'); } catch { /* ignore */ }
   }, [dark]);
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   function setLang(next) {
     setLangState(next);
     try { window.localStorage.setItem(LANG_KEY, next); } catch { /* ignore */ }
