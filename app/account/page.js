@@ -152,7 +152,6 @@ export default function AccountPage() {
         {shared && <p>{t.accountShareCopied}</p>}
       </div>
 
-      <p>{t.ownerLine} <Link href="/nurullahlogin">{t.goAdmin}</Link></p>
     </>
   );
 }

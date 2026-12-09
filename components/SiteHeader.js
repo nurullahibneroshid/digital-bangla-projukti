@@ -119,8 +119,6 @@ export function SiteFooter() {
         <Link href="/privacy">{t.privacy}</Link>
         {' · '}
         <Link href="/terms">{t.terms}</Link>
-        {' · '}
-        <Link href="/nurullahlogin">{t.admin}</Link>
       </p>
       <p className="muted">{footerNote}</p>
     </footer>
