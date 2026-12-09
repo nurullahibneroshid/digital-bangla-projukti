@@ -183,6 +183,16 @@ export default function AdminPage() {
     });
   }
   useEffect(() => { if (ok) loadAll(); }, [ok]);
+  // Deep link: /admin?section=theme (and any other section) opens that
+  // section directly, on any screen size. Read from the URL after login
+  // (window.location, not useSearchParams, so no Suspense boundary is needed).
+  useEffect(() => {
+    if (!ok) return;
+    try {
+      const s = new URLSearchParams(window.location.search).get('section');
+      if (s && SECTIONS.some((x) => x.id === s)) setSection(s);
+    } catch { /* ignore */ }
+  }, [ok]);
 
   async function login(e) {
     e.preventDefault();
@@ -377,7 +387,15 @@ export default function AdminPage() {
   const topPages = Object.entries(views).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const sectionLabel = (id) => t[SECTION_LABELS[id]] || id;
 
-  function openSection(id) { setSection(id); setDrawerOpen(false); setMsg(''); }
+  function openSection(id) {
+    setSection(id); setDrawerOpen(false); setMsg('');
+    // Keep the URL in sync so every section is directly linkable/shareable.
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set('section', id);
+      window.history.replaceState(null, '', u.toString());
+    } catch { /* ignore */ }
+  }
 
   return (
     <>
@@ -386,6 +404,16 @@ export default function AdminPage() {
         <h1>{sectionLabel(section)}</h1>
         <button type="button" className="btn" onClick={logout}>{t.adminLogout}</button>
       </div>
+      {/* Admin section tabs — visible on ALL screen sizes. The hamburger
+          drawer is mobile-only (hidden by CSS on desktop), so without this
+          bar the sections were unreachable on desktop. */}
+      <nav className="admin-tabs" aria-label={t.adminTitle}>
+        {SECTIONS.map((s) => (
+          <button key={s.id} type="button" className={`admin-tab${section === s.id ? ' active' : ''}`} onClick={() => openSection(s.id)} aria-current={section === s.id ? 'page' : undefined}>
+            <span className="nav-ico">{s.icon}</span>{sectionLabel(s.id)}
+          </button>
+        ))}
+      </nav>
       <p className="muted">{t.adminSessionNote} · {t.adminLocalNote}</p>
       {msg && <p>{msg}</p>}
 

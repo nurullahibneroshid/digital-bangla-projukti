@@ -251,6 +251,21 @@ html.dark pre.prompt { background: #0a1a36; }
 }
 .admin-topbar h1 { flex: 1; min-width: 0; margin: 0; font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .admin-topbar .btn { background: #fff; color: var(--blue); padding: 7px 12px; }
+/* Admin section tabs — always visible, every screen size. The hamburger
+   drawer is hidden on desktop by CSS, so this bar is the desktop way in. */
+.admin-tabs {
+  display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 12px;
+  margin-bottom: 4px; scrollbar-width: thin;
+}
+.admin-tab {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  background: var(--card); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 600;
+  font-size: 0.9rem; cursor: pointer; flex-shrink: 0;
+}
+.admin-tab .nav-ico { width: auto; font-size: 1rem; }
+.admin-tab.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+.admin-tab:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .admin-section { margin-bottom: 20px; }
 .admin-row {
   display: flex; align-items: center; gap: 12px; justify-content: space-between;
