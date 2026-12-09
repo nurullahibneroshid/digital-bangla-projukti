@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPosts } from '../../../lib/db';
+import { RecordRecent } from '../../../components/RecentlyViewed';
 
 export async function generateStaticParams() {
   const posts = await getPosts();
@@ -15,6 +16,7 @@ export default async function PostPage({ params }) {
 
   return (
     <article>
+      <RecordRecent item={{ title: p.titleBn, href: `/posts/${p.slug}` }} />
       <p>
         <Link href="/posts">← সব পোস্ট</Link>
       </p>

@@ -1,7 +1,9 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { TOOLS, CATEGORIES } from '../../lib/data';
+import { recordRecent } from '../../lib/recent';
 
 // Mood search — "what do I want to do?" maps to a category, like the
 // Tahnur site's mood search. Voice search uses the browser's speech
@@ -16,13 +18,33 @@ const MOODS = [
 ];
 
 export default function ToolsPage() {
+  return (
+    <Suspense fallback={<p>টুল আনা হচ্ছে…</p>}>
+      <ToolsPageInner />
+    </Suspense>
+  );
+}
+
+function ToolsPageInner() {
+  const searchParams = useSearchParams();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('Sob');
   const [price, setPrice] = useState('Sob');
   const [mood, setMood] = useState(null);
+  const [favOnly, setFavOnly] = useState(false);
   const [favs, setFavs] = useState([]);
   const [listening, setListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState('');
+
+  // Deep links: /tools?q=… , /tools?cat=Chobi , /tools?fav=1 (drawer + favourites page).
+  useEffect(() => {
+    const pq = searchParams.get('q');
+    const pcat = searchParams.get('cat');
+    if (pq) setQ(pq);
+    if (pcat && CATEGORIES.includes(pcat)) setCat(pcat);
+    if (searchParams.get('fav') === '1') setFavOnly(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     try { setFavs(JSON.parse(localStorage.getItem('dbp-favs') || '[]')); } catch { /* empty */ }
@@ -55,13 +77,14 @@ export default function ToolsPage() {
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return TOOLS.filter((t) => {
+      if (favOnly && !favs.includes(t.slug)) return false;
       if (cat !== 'Sob' && t.category !== cat) return false;
       if (price === 'Free' && !t.priceBn.includes('ফ্রি')) return false;
       if (price === 'Paid' && t.priceBn.includes('ফ্রি')) return false;
       if (!needle) return true;
       return `${t.name} ${t.nameBn} ${t.descBn} ${t.maker}`.toLowerCase().includes(needle);
     });
-  }, [q, cat, price]);
+  }, [q, cat, price, favOnly, favs]);
 
   const suggestions = useMemo(() => {
     if (!list.length) return [];
@@ -110,6 +133,9 @@ export default function ToolsPage() {
         <button className="btn secondary" type="button" onClick={voiceSearch} disabled={listening}>
           {listening ? 'শুনছি…' : '🎤 ভয়েসে খুঁজুন'}
         </button>
+        <button className={favOnly ? 'btn' : 'btn secondary'} type="button" onClick={() => setFavOnly((v) => !v)} aria-pressed={favOnly}>
+          ♥ {favOnly ? 'সব টুল দেখুন' : 'শুধু পছন্দের'}
+        </button>
       </div>
       {voiceNote && <p className="muted">{voiceNote}</p>}
       <p className="muted">{list.length}টি টুল পাওয়া গেছে। {favs.length > 0 && `পছন্দের: ${favs.length}টি।`}</p>
@@ -126,7 +152,7 @@ export default function ToolsPage() {
           <p>{t.descEn}</p>
           <p className="price">{t.priceBn}</p>
           <p>
-            <a href={t.url} target="_blank" rel="noreferrer">অফিসিয়াল লিংক</a>
+            <a href={t.url} target="_blank" rel="noreferrer" onClick={() => recordRecent({ title: `${t.nameBn} (${t.name})`, href: '/tools' })}>অফিসিয়াল লিংক</a>
             {' · '}
             <Link href={`/posts/${t.postSlug}`}>এই টুলের পোস্ট পড়ুন</Link>
             {' · '}

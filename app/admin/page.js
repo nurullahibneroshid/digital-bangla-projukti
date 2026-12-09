@@ -9,6 +9,7 @@ export default function AdminPage() {
   const [pw, setPw] = useState('');
   const [ok, setOk] = useState(false);
   const [items, setItems] = useState([]);
+  const [localCounts, setLocalCounts] = useState(null);
   const [kind, setKind] = useState('tool');
   const [name, setName] = useState('');
   const [nameBn, setNameBn] = useState('');
@@ -22,6 +23,14 @@ export default function AdminPage() {
     try {
       const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
       if (raw) setItems(JSON.parse(raw));
+      const count = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]').length; } catch { return 0; } };
+      setLocalCounts({
+        feedback: count('dbp-feedback'),
+        newsletter: count('dbp-newsletter'),
+        reviews: count('dbp-reviews'),
+        submissions: count('dbp-submissions'),
+        chat: count('dbp-chat'),
+      });
     } catch { /* empty on first use */ }
   }, []);
 
@@ -116,6 +125,33 @@ export default function AdminPage() {
       {items.length > 0 && (
         <p><button className="btn secondary" type="button" onClick={exportJson}>JSON ডাউনলোড করুন</button></p>
       )}
+
+      <h2>এই ব্রাউজারে জমা আছে</h2>
+      <p className="muted">মতামত, নিউজলেটার, রিভিউ, জমা দেওয়া টুল আর চ্যাট — এই ব্রাউজারেই জমা থাকে, সার্ভারে নয়।</p>
+      {localCounts && (
+        <div className="stats-grid">
+          <div className="stat"><b>{localCounts.feedback}</b><span>মতামত</span></div>
+          <div className="stat"><b>{localCounts.newsletter}</b><span>নিউজলেটার</span></div>
+          <div className="stat"><b>{localCounts.reviews}</b><span>রিভিউ</span></div>
+          <div className="stat"><b>{localCounts.submissions}</b><span>জমা দেওয়া</span></div>
+          <div className="stat"><b>{localCounts.chat}</b><span>চ্যাট বার্তা</span></div>
+        </div>
+      )}
+
+      <h2>সব সেকশন</h2>
+      <p>
+        <a href="/">হোম</a>{' · '}
+        <a href="/tools">টুল</a>{' · '}
+        <a href="/posts">পোস্ট</a>{' · '}
+        <a href="/prompts">প্রম্পট</a>{' · '}
+        <a href="/video-guides">ভিডিও গাইড</a>{' · '}
+        <a href="/quiz">কুইজ</a>{' · '}
+        <a href="/reviews">রিভিউ</a>{' · '}
+        <a href="/submit">জমা দিন</a>{' · '}
+        <a href="/points">পয়েন্ট</a>{' · '}
+        <a href="/track">অগ্রগতি</a>
+      </p>
+      <p className="muted">পাসওয়ার্ড বদলাতে চাইলে lib/admin.js দেখুন (বা Vercel-এ NEXT_PUBLIC_ADMIN_PASSWORD বসান)।</p>
     </>
   );
 }

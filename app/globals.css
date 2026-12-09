@@ -125,3 +125,96 @@ pre.prompt {
   .hero h1 { font-size: 1.4rem; }
   .site-header { flex-direction: column; align-items: flex-start; }
 }
+
+/* ---- Header: hamburger, search, actions ---- */
+.header-row { display: flex; gap: 10px; align-items: center; width: 100%; }
+.header-tagline { margin: 0; opacity: 0.9; font-size: 0.9rem; }
+.hamburger {
+  background: rgba(255, 255, 255, 0.15); color: #fff; border: none;
+  width: 44px; height: 44px; min-width: 44px; border-radius: 12px;
+  font-size: 1.4rem; cursor: pointer; line-height: 1;
+}
+.hamburger:hover { background: rgba(255, 255, 255, 0.3); }
+.header-search { display: flex; gap: 6px; flex: 1; min-width: 160px; max-width: 420px; }
+.header-search input { margin: 0; background: rgba(255, 255, 255, 0.95); }
+.header-search .btn { padding: 9px 12px; background: #fff; color: var(--blue); }
+.header-actions { display: flex; gap: 6px; margin-left: auto; }
+.header-chip { background: rgba(255, 255, 255, 0.2); color: #fff; cursor: pointer; border: none; padding: 8px 12px; font-size: 0.85rem; }
+.header-chip:hover { background: rgba(255, 255, 255, 0.35); }
+.site-nav a.active { background: rgba(255, 255, 255, 0.3); }
+
+/* ---- Hamburger navigation drawer ---- */
+.nav-drawer-overlay {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(8, 42, 102, 0.55);
+}
+.nav-drawer {
+  position: fixed; top: 0; left: 0; bottom: 0; z-index: 101;
+  width: min(320px, 88vw); overflow-y: auto;
+  background: var(--card); color: var(--ink);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
+}
+.nav-drawer-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; background: linear-gradient(120deg, var(--blue-deep), var(--teal));
+  color: #fff; font-weight: 700; position: sticky; top: 0;
+}
+.nav-drawer-close {
+  background: rgba(255, 255, 255, 0.2); color: #fff; border: none;
+  width: 44px; height: 44px; border-radius: 10px; font-size: 1.1rem; cursor: pointer;
+}
+.nav-drawer-body { padding: 8px 0 16px; }
+.nav-drawer-group h3 {
+  margin: 14px 16px 6px; font-size: 0.8rem; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--muted);
+}
+.nav-drawer-item {
+  display: flex; align-items: center; gap: 12px; min-height: 48px;
+  padding: 8px 16px; color: var(--ink); text-decoration: none;
+  font-weight: 600; background: none; border: none; width: 100%;
+  text-align: left; cursor: pointer; font: inherit;
+}
+.nav-drawer-item:hover, .nav-drawer-item.active { background: var(--blue-soft); }
+.nav-ico { width: 28px; text-align: center; font-size: 1.1rem; }
+.nav-label { flex: 1; }
+.nav-chev { color: var(--muted); }
+.nav-drawer-foot {
+  padding: 14px 16px 24px; border-top: 1px solid var(--border);
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+}
+.lang-toggle { display: flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.lang-btn { background: #fff; color: var(--ink); border: none; padding: 8px 16px; font-weight: 700; cursor: pointer; }
+.lang-btn.active { background: var(--blue); color: #fff; }
+
+/* ---- Stats + recently viewed ---- */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; text-align: center; }
+.stat b { display: block; font-size: 1.6rem; color: var(--blue); }
+.stat span { font-size: 0.85rem; color: var(--muted); }
+
+/* ---- Dark mode ---- */
+html.dark {
+  --ink: #e8eef7;
+  --muted: #9db0cc;
+  --card: #13233f;
+  --bg: #0a1526;
+  --border: #27406b;
+  --blue-soft: #1b335c;
+  --teal-soft: #123f3a;
+}
+html.dark body { background: var(--bg); }
+html.dark .site-footer { background: var(--card); }
+html.dark input, html.dark select, html.dark textarea { background: #0f1e38; color: var(--ink); border-color: var(--border); }
+html.dark .card h3 a { color: var(--ink); }
+html.dark .nav-drawer-item:hover, html.dark .nav-drawer-item.active { background: var(--blue-soft); }
+html.dark .lang-btn { background: var(--card); color: var(--ink); }
+html.dark .lang-btn.active { background: var(--blue); color: #fff; }
+html.dark pre.prompt { background: #0a1a36; }
+
+@media (max-width: 700px) {
+  .header-search { display: none; }
+  .site-nav { display: none; }
+}
+@media (min-width: 701px) {
+  .hamburger { display: none; }
+}

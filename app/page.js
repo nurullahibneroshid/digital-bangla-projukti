@@ -1,9 +1,19 @@
 import Link from 'next/link';
-import { POSTS, TOOLS, PROMPTS, VIDEO_GUIDES, SITE } from '../lib/data';
+import { POSTS, TOOLS, PROMPTS, VIDEO_GUIDES, SITE, CATEGORIES } from '../lib/data';
 import { SpinWheel, NewsletterSignup, FeedbackForm, FactCards } from '../components/engagement';
+import { RecentlyViewed } from '../components/RecentlyViewed';
+import ChatBox from '../components/ChatBox';
 
 export default function Home() {
   const latest = POSTS.slice(0, 4);
+  const pick = POSTS[0];
+  const stats = [
+    { n: TOOLS.length, label: 'যাচাই করা টুল' },
+    { n: POSTS.length, label: 'যাচাই করা পোস্ট' },
+    { n: PROMPTS.length, label: 'প্রম্পট' },
+    { n: VIDEO_GUIDES.length, label: 'ভিডিও গাইড' },
+    { n: CATEGORIES.length - 1, label: 'বিভাগ' },
+  ];
   return (
     <>
       <section className="hero">
@@ -12,6 +22,32 @@ export default function Home() {
         <p>প্রতিদিন নতুন টুল, প্রম্পট আর ভিডিও বানানো — বাংলাদেশ, পশ্চিমবঙ্গ আর প্রবাসের সব বাঙালির জন্য।</p>
         <Link href="/tools" className="btn">টুল দেখুন</Link>
         <Link href="/posts" className="btn secondary">আজকের পোস্ট</Link>
+      </section>
+
+      <section>
+        <h2>ডিজিটাল বাংলা প্রযুক্তি সংখ্যায়</h2>
+        <div className="stats-grid">
+          {stats.map((s) => (
+            <div key={s.label} className="stat"><b>{s.n}</b><span>{s.label}</span></div>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h2>আজকের বাছাই</h2>
+        <p className="muted">আজকের সবচেয়ে কাজের খবর — যাচাই করা।</p>
+        <article className="card">
+          <span className="chip">{pick.category}</span>
+          <span className="chip">{pick.source}</span>
+          <h3><Link href={`/posts/${pick.slug}`}>{pick.titleBn}</Link></h3>
+          <p>{pick.angleBn}</p>
+          <p className="price">{pick.priceBn}</p>
+        </article>
+      </section>
+
+      <section>
+        <h2>সম্প্রতি দেখা</h2>
+        <RecentlyViewed />
       </section>
 
       <section>
@@ -84,6 +120,10 @@ export default function Home() {
       <section>
         <h2>জানার কথা</h2>
         <FactCards />
+      </section>
+
+      <section id="chat">
+        <ChatBox />
       </section>
 
       <SpinWheel />
