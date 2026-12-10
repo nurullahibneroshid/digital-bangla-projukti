@@ -34,6 +34,9 @@ export default function PostDetail({ post: p }) {
       <span className="chip">{catName(p.category, lang)}</span>
       <span className="chip">{p.source}</span>
       <span className="muted">{p.date}</span>
+      {p.verified === false && (
+        <span className="badge unverified">{t.unverifiedBadge}</span>
+      )}
       <h1>{title}</h1>
       <p>{angle}</p>
       <p>{body}</p>
@@ -52,7 +55,14 @@ export default function PostDetail({ post: p }) {
         <p>
           <a href={p.url} target="_blank" rel="noreferrer">{t.officialLink} — {p.source}</a>
         </p>
-        <p className="muted">{t.verifiedNote}</p>
+        {p.verified === false ? (
+          <p>
+            <strong>{t.unverifiedBadge}</strong> — {t.unverifiedNote}
+            {p.verifyNote ? ` ${p.verifyNote}` : ''}
+          </p>
+        ) : (
+          <p className="muted">{t.verifiedNote}</p>
+        )}
       </div>
     </article>
   );

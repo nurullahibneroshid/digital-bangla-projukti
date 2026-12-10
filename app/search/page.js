@@ -82,6 +82,9 @@ function SearchResults() {
               {posts.map((p) => (
                 <article key={p.slug} className="card">
                   <span className="chip">{catName(p.category, lang)}</span>
+                  {p.verified === false && (
+                    <span className="badge unverified">{t.unverifiedBadge}</span>
+                  )}
                   <h3><Link href={`/posts/${p.slug}`}>{pick(lang, p.titleBn, p.titleEn)}</Link></h3>
                   <p>{pick(lang, p.angleBn, p.angleEn)}</p>
                 </article>

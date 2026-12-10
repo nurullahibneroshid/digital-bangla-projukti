@@ -17,7 +17,9 @@ export default function Home() {
   const theme = useTheme();
   const sec = settings.sections;
   const tagline = lang === 'en' ? (settings.taglineEn || t.tagline) : (settings.taglineBn || t.tagline);
-  const visiblePosts = POSTS.filter((p) => !isHidden('posts', p.slug)).map((p) => applyOverride('posts', p));
+  // Homepage shows verified posts only — unverified posts live under the
+  // /posts Unverified tab and must never be presented as verified.
+  const visiblePosts = POSTS.filter((p) => p.verified !== false && !isHidden('posts', p.slug)).map((p) => applyOverride('posts', p));
   const visibleTools = TOOLS.filter((x) => !isHidden('tools', x.slug)).map((x) => applyOverride('tools', x));
   const latest = visiblePosts.slice(0, 4);
   const editorsPickPost = visiblePosts[0];

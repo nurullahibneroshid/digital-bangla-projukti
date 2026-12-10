@@ -284,6 +284,15 @@ html.dark pre.prompt { background: #0a1a36; }
 }
 .badge.off { background: #fdeeda; color: #8a5a00; }
 .badge.on { background: var(--teal-soft); color: #0b6e63; }
+.badge.unverified { background: #fdeeda; color: #8a5a00; border: 1px solid #e0a800; }
+/* Posts tabs — Verified | Unverified */
+.tabs { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+.tabs button {
+  font: inherit; font-weight: 700; cursor: pointer;
+  background: #fff; color: var(--ink);
+  border: 1px solid var(--blue); border-radius: 999px; padding: 6px 16px;
+}
+.tabs button.active { background: var(--btn-bg); color: #fff; }
 /* Toggle switch */
 .switch { position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0; }
 .switch input { opacity: 0; width: 0; height: 0; }
