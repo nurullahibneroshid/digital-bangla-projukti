@@ -2,10 +2,10 @@
 import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { POSTS, TOOLS, CATEGORIES, PROMPTS } from '../../lib/data';
+import { POSTS, NEWS, TOOLS, CATEGORIES, PROMPTS } from '../../lib/data';
 import frData from '../../lib/free-resources.json';
 import { useLang } from '../../components/LanguageProvider';
-import { pick, fmt, catName } from '../../lib/i18n';
+import { pick, fmt, catName, newsCatName } from '../../lib/i18n';
 
 function SearchResults() {
   const { lang, t } = useLang();
@@ -18,6 +18,12 @@ function SearchResults() {
     if (!needle) return [];
     return POSTS.filter((p) =>
       `${p.titleBn} ${p.titleEn} ${p.titleBl} ${p.angleBn} ${p.angleEn} ${p.bodyBn} ${p.bodyEn} ${p.category} ${p.source}`.toLowerCase().includes(needle)
+    );
+  }, [needle]);
+  const news = useMemo(() => {
+    if (!needle) return [];
+    return NEWS.filter((n) =>
+      `${n.titleBn} ${n.titleEn} ${n.titleBl} ${n.whyBn} ${n.whyEn} ${n.bodyBn} ${n.bodyEn} ${n.category} ${n.source}`.toLowerCase().includes(needle)
     );
   }, [needle]);
   const tools = useMemo(() => {
@@ -39,7 +45,7 @@ function SearchResults() {
     );
   }, [needle]);
 
-  const total = posts.length + tools.length + prompts.length + freeResources.length;
+  const total = posts.length + news.length + tools.length + prompts.length + freeResources.length;
 
   return (
     <>
@@ -87,6 +93,27 @@ function SearchResults() {
                   )}
                   <h3><Link href={`/posts/${p.slug}`}>{pick(lang, p.titleBn, p.titleEn)}</Link></h3>
                   <p>{pick(lang, p.angleBn, p.angleEn)}</p>
+                </article>
+              ))}
+            </>
+          )}
+
+          {news.length > 0 && (
+            <>
+              <h2>{fmt(t.newsResults, { n: news.length })}</h2>
+              {news.map((n) => (
+                <article key={n.slug} className="card">
+                  <span className="chip">{newsCatName(n.category, lang)}</span>
+                  <span className="chip">{n.source}</span>
+                  <span className="muted">{n.date}</span>
+                  {n.breaking && (
+                    <span className="badge breaking">{t.newsBreaking}</span>
+                  )}
+                  {n.verified === false && (
+                    <span className="badge unverified">{t.unverifiedBadge}</span>
+                  )}
+                  <h3><Link href={`/news/${n.slug}`}>{pick(lang, n.titleBn, n.titleEn)}</Link></h3>
+                  <p>{pick(lang, n.whyBn, n.whyEn)}</p>
                 </article>
               ))}
             </>

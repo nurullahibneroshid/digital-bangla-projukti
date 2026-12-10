@@ -285,6 +285,8 @@ html.dark pre.prompt { background: #0a1a36; }
 .badge.off { background: #fdeeda; color: #8a5a00; }
 .badge.on { background: var(--teal-soft); color: #0b6e63; }
 .badge.unverified { background: #fdeeda; color: #8a5a00; border: 1px solid #e0a800; }
+.badge.breaking { background: #fde2e2; color: #a30000; border: 1px solid #e05252; }
+.badge.trending { background: #fff3c4; color: #7a5b00; border: 1px solid #d9a800; }
 /* Posts tabs — Verified | Unverified */
 .tabs { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
 .tabs button {

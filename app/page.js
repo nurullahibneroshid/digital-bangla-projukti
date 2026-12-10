@@ -1,10 +1,10 @@
 'use client';
 import { Fragment } from 'react';
 import Link from 'next/link';
-import { POSTS, TOOLS, PROMPTS, VIDEO_GUIDES, SITE, CATEGORIES } from '../lib/data';
+import { POSTS, NEWS, TOOLS, PROMPTS, VIDEO_GUIDES, SITE, CATEGORIES } from '../lib/data';
 import frData from '../lib/free-resources.json';
 import { useLang } from '../components/LanguageProvider';
-import { pick, catName } from '../lib/i18n';
+import { pick, catName, newsCatName, fmt, readMinutes } from '../lib/i18n';
 import { SECTION_LIST, useSiteSettings, leaderboard, isHidden, applyOverride } from '../lib/settings';
 import { useTheme } from '../lib/theme';
 import { SpinWheel, NewsletterSignup, FeedbackForm, FactCards } from '../components/engagement';
@@ -22,6 +22,16 @@ export default function Home() {
   const visiblePosts = POSTS.filter((p) => p.verified !== false && !isHidden('posts', p.slug)).map((p) => applyOverride('posts', p));
   const visibleTools = TOOLS.filter((x) => !isHidden('tools', x.slug)).map((x) => applyOverride('tools', x));
   const latest = visiblePosts.slice(0, 4);
+  // Homepage "Ajker Tech Khobor": the latest 3 news items by date
+  // (breaking first). News has no daily cap, so this always shows the
+  // newest stories, whatever the date.
+  const latestNews = [...NEWS]
+    .filter((n) => !isHidden('news', n.slug))
+    .sort((a, b) => {
+      if ((b.breaking ? 1 : 0) !== (a.breaking ? 1 : 0)) return (b.breaking ? 1 : 0) - (a.breaking ? 1 : 0);
+      return String(b.date).localeCompare(String(a.date));
+    })
+    .slice(0, 3);
   const editorsPickPost = visiblePosts[0];
   const week = Math.floor(Date.now() / (7 * 86400000));
   const focusPost = visiblePosts.length ? visiblePosts[week % visiblePosts.length] : null;
@@ -128,6 +138,33 @@ export default function Home() {
               </article>
             ))}
             <p><Link href="/posts" className="btn">{t.allPostsBtn}</Link></p>
+          </section>
+        ) : null;
+      case 'news':
+        return sec.news && latestNews.length ? (
+          <section>
+            <h2>{t.newsToday}</h2>
+            <p className="muted">{t.newsTodaySub}</p>
+            {latestNews.map((n) => (
+              <article key={n.slug} className="card">
+                <span className="chip">{newsCatName(n.category, lang)}</span>
+                <span className="chip">{n.source}</span>
+                <span className="muted">{n.date}</span>
+                <span className="muted"> · {fmt(t.newsReadTime, { n: readMinutes(pick(lang, n.bodyBn, n.bodyEn)) })}</span>
+                {n.breaking && (
+                  <span className="badge breaking">{t.newsBreaking}</span>
+                )}
+                {n.trending && (
+                  <span className="badge trending">{t.newsTrending}</span>
+                )}
+                {n.verified === false && (
+                  <span className="badge unverified">{t.unverifiedBadge}</span>
+                )}
+                <h3><Link href={`/news/${n.slug}`}>{pick(lang, n.titleBn, n.titleEn)}</Link></h3>
+                <p>{pick(lang, n.whyBn, n.whyEn)}</p>
+              </article>
+            ))}
+            <p><Link href="/news" className="btn">{t.newsAllBtn}</Link></p>
           </section>
         ) : null;
       case 'toolsDir':

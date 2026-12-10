@@ -17,6 +17,7 @@ const NAV = [
   { href: '/', key: 'home' },
   { href: '/tools', key: 'tools' },
   { href: '/posts', key: 'posts' },
+  { href: '/news', key: 'news' },
   { href: '/prompts', key: 'prompts' },
   { href: '/video-guides', key: 'videoGuides' },
   { href: '/quiz', key: 'quiz' },
